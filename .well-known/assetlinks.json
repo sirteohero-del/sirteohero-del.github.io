@@ -1,0 +1,1 @@
+[{"relation": ["delegate_permission/common.handle_all_urls"], "target": {"namespace": "android_app", "package_name": "io.github.sirteohero_del.kauhukalenteri", "sha256_cert_fingerprints": ["D1:55:2F:27:5C:D9:1C:05:E4:41:E8:3C:BA:5C:FE:0D:73:2D:1A:E1:70:05:83:DB:F6:9D:37:10:CA:87:21:11"]}}]
