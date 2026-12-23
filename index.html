@@ -88,7 +88,7 @@ const EN = {
   'Vaikeampi ja pelottavampi: vähemmän aikaa ja virtaa.': 'Harder and scarier: less time and power.',
   'Helpompi ja lievempi: enemmän aikaa ja virtaa.': 'Easier and milder: more time and power.',
   'Vähemmän efektejä hitaammille koneille.': 'Fewer effects for slower devices.',
-  'NOLLAA PELI': 'RESET GAME', 'Sulkee kaikki luukut ja poistaa kerätyt tontut.': 'Closes all days and removes collected elves.',
+  'TIETOSUOJA': 'PRIVACY POLICY', 'NOLLAA PELI': 'RESET GAME','Sulkee kaikki luukut ja poistaa kerätyt tontut.': 'Closes all days and removes collected elves.',
   'Peli nollattu. Kaikki alkaa alusta!': 'Game reset. Everything starts over!', 'Väärä vastaus, peliä ei nollattu.': 'Wrong answer, the game was not reset.',
   'NOLLATAANKO PELI?': 'RESET THE GAME?', 'Kaikki luukut ja tontut häviävät.': 'All days and elves will be lost.',
   'TAUKO': 'PAUSED', 'ALOITA YÖ': 'START NIGHT',
@@ -2455,6 +2455,7 @@ function drawSettings(c) {
   });
   txt(c, 'Sulkee kaikki luukut ja poistaa kerätyt tontut.', 140, 266, 9, '#bbc');
   button(c, 260, 292, 120, 24, 'TAKAISIN', () => { scene = 'menu'; });
+  button(c, 408, 294, 100, 20, 'TIETOSUOJA', () => { location.href = 'privacy.html#' + (isEN() ? 'en' : 'fi'); }, { size: 9 }); // Google Play vaatii linkin pelin sisälle
   if (resetQ) drawResetQ(c);
 }
 // Nollauksen varmistus: oikea vastaus kertolaskuun, ettei kukaan nollaa vahingossa.
