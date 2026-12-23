@@ -1,1 +1,15 @@
-[{"relation": ["delegate_permission/common.handle_all_urls"], "target": {"namespace": "android_app", "package_name": "io.github.sirteohero_del.kauhukalenteri", "sha256_cert_fingerprints": ["D1:55:2F:27:5C:D9:1C:05:E4:41:E8:3C:BA:5C:FE:0D:73:2D:1A:E1:70:05:83:DB:F6:9D:37:10:CA:87:21:11"]}}]
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.sirteohero_del.kauhukalenteri",
+      "sha256_cert_fingerprints": [
+        "3F:21:8C:9D:85:9F:99:85:06:D5:8C:48:8D:40:FE:08:AF:9F:5F:85:34:52:BF:F2:E1:E7:59:65:DD:59:88:16",
+        "81:E0:BB:97:84:00:25:F4:7A:98:C3:A2:C3:58:B5:45:D0:CD:3E:7C:53:A3:81:5B:36:56:10:D9:07:23:A9:20",
+        "9A:1F:B3:B4:01:8C:12:3C:48:03:0E:5D:CF:B5:48:63:A2:7A:30:2E:0E:9F:56:8C:63:A7:55:05:62:42:9E:9A",
+        "D1:55:2F:27:5C:D9:1C:05:E4:41:E8:3C:BA:5C:FE:0D:73:2D:1A:E1:70:05:83:DB:F6:9D:37:10:CA:87:21:11"
+      ]
+    }
+  }
+]
