@@ -68,10 +68,11 @@ function srand() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 21474
 
 /* ---------------- TALLENNUS ---------------- */
 const SAVE_KEY = 'sirunKauhukalenteri_v1';
-const save = { opened: 0, tontut: [], settings: { age: 16, vol: 0.8, lite: false } };
+const VERSIO = '1.00'; // näkyy kalenterin alalaidassa; nosta jokaisessa julkaisussa
+const save = { opened: 0, tontut: [], unissa: [], paristot: 0, settings: { age: 16, vol: 0.8, lite: false } }; // unissa: "luukku:kuka", paristot: montako kertaa haettu
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-  if (s) { save.opened = s.opened | 0; if (Array.isArray(s.tontut)) save.tontut = s.tontut; Object.assign(save.settings, s.settings || {}); }
+  if (s) { save.opened = s.opened | 0; if (Array.isArray(s.tontut)) save.tontut = s.tontut; if (Array.isArray(s.unissa)) save.unissa = s.unissa; save.paristot = Math.max(0, s.paristot | 0); Object.assign(save.settings, s.settings || {}); }
 } catch (e) {}
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 /* ---------------- KIELI / LANGUAGE ----------------
@@ -84,14 +85,51 @@ const EN = {
   'Pelaa äänet päällä, mieluiten kuulokkeilla.': 'Play with sound on, headphones recommended.',
   'Varoitus: sisältää äkillisiä säikäytyksiä ja kovia ääniä.': 'Warning: contains sudden jump scares and loud noises.',
   'AVAA': 'OPEN', 'ASETUKSET': 'SETTINGS', 'JOULUJUHLA': 'XMAS PARTY', 'KALENTERIIN': 'TO CALENDAR', 'JATKA': 'CONTINUE', 'JATKA  ⏎': 'CONTINUE  ⏎',
-  'IKÄRAJA': 'AGE RATING', 'ÄÄNENVOIMAKKUUS': 'VOLUME', 'KEVYT TILA': 'LITE MODE', 'PÄÄLLÄ': 'ON', 'POIS': 'OFF', 'EDISTYMINEN': 'PROGRESS', 'TAKAISIN': 'BACK', 'PERUUTA': 'CANCEL', 'KIELI': 'LANGUAGE',
-  'Vaikeampi ja pelottavampi: vähemmän aikaa ja virtaa.': 'Harder and scarier: less time and power.',
-  'Helpompi ja lievempi: enemmän aikaa ja virtaa.': 'Easier and milder: more time and power.',
+  'PELITAPA': 'GAME MODE', 'KAUHU': 'HORROR', 'TARINA': 'STORY', 'ÄÄNENVOIMAKKUUS': 'VOLUME', 'KEVYT TILA': 'LITE MODE', 'PÄÄLLÄ': 'ON', 'POIS': 'OFF', 'EDISTYMINEN': 'PROGRESS', 'TAKAISIN': 'BACK', 'PERUUTA': 'CANCEL', 'KIELI': 'LANGUAGE',
+  'TARINA: helppo, tarina edellä, ei juuri pelota.': 'STORY: easy, story first, not very scary.',
+  'KAUHU: vaikea ja pelottava. Näin peli on tarkoitettu pelattavaksi.': 'HORROR: hard and scary. This is how the game is meant to be played.',
+  'VALITSE PELITAPA': 'CHOOSE A GAME MODE',
+  'Helppo, tarina edellä, ei juuri pelota.': 'Easy, story first, not very scary.', 'Enemmän aikaa ja virtaa,': 'More time and power,', 'lempeämmät hahmot': 'gentler characters', 'ja kevyemmät säikäytykset.': 'and lighter jump scares.',
+  'Vaikea ja pelottava.': 'Hard and scary.', 'Vähemmän aikaa ja virtaa,': 'Less time and power,', 'punaisina hehkuvat silmät': 'glowing red eyes', 'ja rajut säikäytykset.': 'and intense jump scares.',
+  'Tekijä on tarkoittanut pelin': 'The creator meant the game', 'pelattavaksi näin.': 'to be played this way.',
+  'Voit vaihtaa pelitapaa milloin tahansa asetuksista.': 'You can change the mode at any time in the settings.',
+  'Reitti: tuntematon': 'Route: unknown',
+  'Pelottava taikaolento, jonka olemassaoloa ei ole koskaan vahvistettu.': 'A terrifying magical being whose existence has never been confirmed.',
+  'Sanotaan, ettei mikään ovi pidättele sitä.': 'They say no door can hold it back.',
+  'Ne, jotka luulevat nähneensä sen, eivät suostu puhumaan siitä.': 'Those who think they have seen it refuse to speak of it.',
+  'TÖM...': 'THUD...', 'TÖM... TÖM...': 'THUD... THUD...',
+  'TONTTUOVI': 'ELF DOOR', 'KATTO': 'ROOF', 'katto > SAVUPIIPPU': 'roof > CHIMNEY',
   'Vähemmän efektejä hitaammille koneille.': 'Fewer effects for slower devices.',
-  'TIETOSUOJA': 'PRIVACY POLICY', 'NOLLAA PELI': 'RESET GAME','Sulkee kaikki luukut ja poistaa kerätyt tontut.': 'Closes all days and removes collected elves.',
+  'TIETOSUOJA': 'PRIVACY POLICY', 'NOLLAA PELI': 'RESET GAME','Sulkee kaikki luukut ja poistaa kerätyt bonukset.': 'Closes all days and removes collected extras.',
   'Peli nollattu. Kaikki alkaa alusta!': 'Game reset. Everything starts over!', 'Väärä vastaus, peliä ei nollattu.': 'Wrong answer, the game was not reset.',
   'NOLLATAANKO PELI?': 'RESET THE GAME?', 'Kaikki luukut ja tontut häviävät.': 'All days and elves will be lost.',
   'TAUKO': 'PAUSED', 'ALOITA YÖ': 'START NIGHT',
+  // ohjesivu
+  'OHJEET': 'HOW TO PLAY', 'PERUSTEET': 'BASICS', 'BONUKSET': 'EXTRAS', 'HIRVIÖT': 'MONSTERS',
+  'Etsi möröt kameroista ja kuuntele, mitä kautta ne tulevat.': 'Find the monsters on the cameras and listen for which way they come.',
+  'Näkyykö aukolla silmät tai varjo? Sulje se heti.': 'Eyes or a shadow at an opening? Close it right away.',
+  'Raskasta hengitystä? Joku on aukolla, mutta sitä ei näe pimeässä.': "Heavy breathing? Someone is at an opening, but you can't see them in the dark.",
+  'Etsi se valolla tai kameroista 8, 9 ja 11, ja sulje se aukko.': 'Find it with the lights or on cameras 8, 9 and 11, then close that opening.',
+  'Hengittävä mörkö odottaa ainakin 5 sekuntia ennen kuin se hyökkää.': 'A breathing monster waits at least 5 seconds before it attacks.',
+  'Aukot pysyvät kiinni sähkölukolla. Siksi suljettu aukko kuluttaa virtaa.': 'Electric locks hold the openings shut. That is why a closed one uses power.',
+  'Bonustonttu': 'Bonus elf', 'Kun kuulet "ho ho hoo", tonttu on hetken jossain kamerassa. Klikkaa sitä.': 'When you hear "ho ho ho", an elf is on some camera for a while. Click it.',
+  'Unissakävelijät': 'Sleepwalkers', 'Kotiin tullut perhe kävelee unissaan. Etsi heidät kameroista ja klikkaa': 'Family members at home walk in their sleep. Find them on the cameras and',
+  'takaisin nukkumaan. Aikaa on koko yö.': 'click them back to bed. You have all night.',
+  'Paristot': 'Batteries', 'Autotallin hyllyllä on joka yö paristot. Klikkaa ne kamerasta 7: +10 % virtaa.': 'There are batteries on the garage shelf every night. Click them on camera 7: +10% power.',
+  'Lämmitysvika': 'Heating fault', 'Joskus lämmitys menee rikki ja piippaa. Etsi laite kameroista ja klikkaa sitä,': 'Sometimes the heating breaks and beeps. Find the unit on the cameras and click it,',
+  'tai huoneet alkavat jäätyä ja näet huonommin.': 'or the rooms start to freeze and it gets harder to see.',
+  'Avaa lisää luukkuja, niin saat tietää.': 'Open more days to find out.',
+  'Katto > mikä tahansa kulkuaukko': 'Roof > any opening',
+  // yön lisätehtävät
+  'KORJAA LÄMMITYS!': 'FIX THE HEATING!', 'KORJAA!': 'FIX IT!', 'VIKA': 'ERR',
+  'LÄMMITYS KORJATTU!': 'HEATING FIXED!', 'Huoneet lämpenevät taas.': 'The rooms are warming up again.',
+  'PARISTOT KERÄTTY!': 'BATTERIES COLLECTED!', '+10 % virtaa': '+10% power',
+  'Kuulit hengitystä? Etsi valolla, minkä aukon takana joku on, ja sulje se.': 'Heard breathing? Use the lights to find which opening it is at, then close it.',
+  'VINKKI: Raskasta hengitystä? Sytytä valo ja katso, onko joku ovella.': 'TIP: Heavy breathing? Turn on the light and see if someone is at the door.',
+  'Kuulet hengitystä, mutta et näe ketään?': "You hear breathing but can't see anyone?", 'Silloin tarvitset VALOA.': 'Then you need the LIGHT.',
+  'Autotallin hyllyllä on varaparistoja (+10 %).': 'There are spare batteries in the garage (+10%).',
+  'Taito kävelee joskus unissaan. Etsi hänet': 'Taito sometimes walks in his sleep. Find him', 'kameroista ja klikkaa takaisin nukkumaan.': 'on the cameras and click to send him back to bed.',
+  'ISÄ': 'DAD', 'ÄITI': 'MOM',
   // ohjeet
   'OHJAUS: klikkaa tai kosketa nappeja': 'CONTROLS: click or tap the buttons',
   'Näppäimet: 1-4 sulkee, Q W E R valo (vasemmalta oikealle), VÄLILYÖNTI kamerat, ESC tauko': 'Keys: 1-4 close, Q W E R light (left to right), SPACE cameras, ESC pause',
@@ -156,7 +194,7 @@ const EN = {
   'Tuun kotiin ylihuomenna!': "I'm coming home the day after tomorrow!", 'Älä koske mun huoneeseen!!': "Don't touch my room!!",
   'Itsenäisyyspäivä': 'Finnish Independence Day', 'Ikkunoissa palavat kynttilät.': 'Candles burn in the windows.', 'Taito tulee huomenna kotiin.': 'Taito comes home tomorrow.',
   'Pidä talo turvassa vielä yksi yö.': 'Keep the house safe for one more night.', 'Hyvää itsenäisyyspäivää!': 'Happy Independence Day!', 'Taito tulee huomenna aamulla.': 'Taito arrives tomorrow morning.',
-  'Taito on kotona ja nukkuu': 'Taito is home and sleeping', 'omassa huoneessaan.': 'in their own room.', 'Nyt et ole enää yksin.': "You're not alone anymore.", 'Älä päästä mitään yläkertaan.': "Don't let anything upstairs.",
+  'Taito on kotona ja nukkuu': 'Taito is home and sleeping', 'omassa huoneessaan.': 'in his own room.', 'Nyt et ole enää yksin.': "You're not alone anymore.", 'Älä päästä mitään yläkertaan.': "Don't let anything upstairs.",
   'Piparitaikinaa on jäljellä.': "There's gingerbread dough left.", 'Ei leivota enempää.': "Let's not bake any more.", 'Ihan varmuuden vuoksi.': 'Just to be safe.',
   'Kuka söi kaikki piparit?': 'Who ate all the cookies?', 'Pellillä on enää 7!': 'Only 7 left on the tray!',
   'Takkahuoneesta kuului raapimista.': 'Scratching came from the fireplace room.', 'Nokea on lattialla.': "There's soot on the floor.", 'Varmaan vain tuuli piipussa...': 'Probably just wind in the chimney...',
@@ -164,9 +202,9 @@ const EN = {
   'Sirun huoneen katossa on': "In the ceiling of Siru's room", 'nokinen SAVUPIIPUN REIKÄ.': "there's a sooty CHIMNEY HOLE.", 'Ei siinä ennen ollut reikää...': 'There was no hole there before...',
   'Mitä ihmettä? Ei meidän talossa': "What? Our house's chimney", 'mene savupiippua Sirun huoneen': "doesn't go through Siru's", 'kautta. Nuku hyvin!': 'room. Sleep well!',
   'Kaikki möröt tuntevat jo talon.': 'All the monsters know the house now.', 'Ne oppivat koko ajan.': 'They keep learning.', 'Kuuntele tarkkaan.': 'Listen carefully.',
-  'Huomenna Säde tulee kotiin.': 'Säde comes home tomorrow.', 'Hän nukkuu aulassa patjallaan.': 'Säde sleeps on a mattress in the lobby.', 'Aulan läpi kulkee moni mörkö...': 'Many monsters pass through the lobby...',
+  'Huomenna Säde tulee kotiin.': 'Säde comes home tomorrow.', 'Hän nukkuu aulassa patjallaan.': 'She sleeps on her mattress in the lobby.', 'Aulan läpi kulkee moni mörkö...': 'Many monsters pass through the lobby...',
   'Siru! Tuun huomenna!': "Siru! I'm coming tomorrow!", 'Laita mun patja valmiiksi <3': 'Get my mattress ready <3',
-  'Lucian päivä': "St. Lucia's Day", 'Säde nukkuu aulassa.': 'Säde sleeps in the lobby.', 'Möröt kulkevat hänen ohitseen...': 'The monsters walk right past Säde...', 'Älä päästä niitä huoneeseesi.': "Don't let them into your room.",
+  'Lucian päivä': "St. Lucia's Day", 'Säde nukkuu aulassa.': 'Säde sleeps in the lobby.', 'Möröt kulkevat hänen ohitseen...': 'The monsters walk right past her...', 'Älä päästä niitä huoneeseesi.': "Don't let them into your room.",
   'Kymmenen päivää jouluun.': 'Ten days until Christmas.', 'Möröt ovat yhä nälkäisempiä.': 'The monsters are getting hungrier.',
   'Onko Säde nukkunut hyvin?': 'Has Säde slept well?', 'Kohta mekin tullaan!': "We'll be home soon too!",
   'Kulkuset kilisevät autotallissa.': 'Bells jingle in the garage.', 'Lunta narskuu parvekkeella.': 'Snow crunches on the balcony.', 'Nokea ropisee katossa.': 'Soot rattles in the ceiling.', 'Kaikki ovat liikkeellä.': 'Everyone is on the move.',
@@ -188,8 +226,8 @@ const EN = {
   'Toinen yö yksin kotona.': 'Second night home alone.', 'Tällä kertaa kukaan ei neuvo.': 'This time, nobody will guide you.', 'Piparimies tietää jo, missä nukut...': 'The gingerbread man knows where you sleep...',
   'Miten eka yö meni?': 'How was the first night?', 'Pellillä on enää kymmenen piparia?!': 'Only ten cookies left on the tray?!', 'Muista sulkea ovi. Hyvää yötä!': 'Remember to close the door. Good night!',
   // perhe tulee kotiin
-  'TAITO TULI KOTIIN!': 'TAITO CAME HOME!', 'Taito nukkuu nyt omassa huoneessaan.': 'Taito now has their own room back.', 'Sinä vartioit koko taloa.': 'You guard the whole house.',
-  'SÄDE TULI KOTIIN!': 'SÄDE CAME HOME!', 'Säde nukkuu aulassa patjallaan.': 'Säde sleeps on a mattress in the lobby.', 'Pidä möröt poissa hänen luotaan.': 'Keep the monsters away from Säde.',
+  'TAITO TULI KOTIIN!': 'TAITO CAME HOME!', 'Taito nukkuu nyt omassa huoneessaan.': 'Taito now sleeps in his own room.', 'Sinä vartioit koko taloa.': 'You guard the whole house.',
+  'SÄDE TULI KOTIIN!': 'SÄDE CAME HOME!', 'Säde nukkuu aulassa patjallaan.': 'Säde sleeps on her mattress in the lobby.', 'Pidä möröt poissa hänen luotaan.': 'Keep the monsters away from her.',
   'ÄITI JA ISÄ TULIVAT KOTIIN!': 'MOM AND DAD CAME HOME!', 'Koko perhe on taas yhdessä.': 'The whole family is together again.', 'Enää kuusi yötä jouluun!': 'Only six nights until Christmas!',
   // harjoitus (luukku 1)
   'Tervetuloa yövuoroon!': 'Welcome to the night shift!', 'Tämä yö on harjoitus, eikä sitä voi hävitä.': "This night is practice and you can't lose it.",
@@ -222,7 +260,7 @@ const EN = {
   // koristelu
   'JOULU LÄHESTYY': 'CHRISTMAS IS COMING', 'TALO ON VALMIS JOULUUN!': 'THE HOUSE IS READY FOR CHRISTMAS!', 'Kaikki koristeet ovat vihdoin paikoillaan.': 'All the decorations are finally up.',
   'Huomenna on jouluaatto. Vielä yksi yö...': 'Tomorrow is Christmas Eve. One more night...',
-  'VALOSARJA': 'STRING LIGHTS', 'Siru ripusti valosarjan huoneensa kattoon.': 'Siru hung string lights in the bedroom.',
+  'VALOSARJA': 'STRING LIGHTS', 'Siru ripusti valosarjan huoneensa kattoon.': 'Siru hung string lights in her bedroom.',
   'PIPARKAKKUTALO': 'GINGERBREAD HOUSE', 'Siru kokosi piparkakkutalon keittiön tasolle.': 'Siru built a gingerbread house on the kitchen counter.',
   'VALOT OLOHUONEESEEN': 'LIVING ROOM LIGHTS', 'Olohuoneen kattoon syttyi valosarja.': 'String lights lit up the living room ceiling.',
   'HAVUKÖYNNÖS': 'PINE GARLAND', 'Portaiden kaiteeseen tuli havuja ja rusetteja.': 'Pine and bows went on the stair railing.',
@@ -251,8 +289,12 @@ const EN_RULES = [
   [/^Luukku (\d+) jäi vielä kiinni\.\.\.$/, 'Day $1 stays closed for now...'],
   [/^Avaa ensin luukku (\d+)!$/, 'Open day $1 first!'],
   [/^Luukku (\d+) on vielä tekeillä\. Tulossa pian!$/, 'Day $1 is still being made. Coming soon!'],
-  [/^Ikäraja (\d+)  ·  Luukkuja auki (\d+)\/24  ·  Tontut (\d+)\/24$/, 'Age $1  ·  Days opened $2/24  ·  Elves $3/24'],
-  [/^Tontut: (.*)$/, 'Elves: $1'], [/^Tontut löydetty: (.*)$/, 'Elves found: $1'],
+  [/^Pelitapa: (KAUHU|TARINA)  ·  Luukut (\d+)\/24  ·  Tontut (\d+)\/24  ·  Unissakävelijät (\d+)\/(\d+)$/, m => 'Mode: ' + tr(m[1]) + '  ·  Days ' + m[2] + '/24  ·  Elves ' + m[3] + '/24  ·  Sleepwalkers ' + m[4] + '/' + m[5]],
+  [/^UNISSA KÄVELEE: (.*)$/, m => 'SLEEPWALKING: ' + m[1].split(', ').map(tr).join(', ')],
+  [/^(.*) LÖYTYI!$/, m => 'FOUND ' + tr(m[1]) + '!'],
+  [/^Takaisin nukkumaan\. Unissakävelijät: (.*)$/, 'Back to bed. Sleepwalkers: $1'],
+  [/^Tontut: (.*)$/, 'Elves: $1'], [/^Tontut löydetty: (.*)$/, 'Elves found: $1'], [/^Unissakävelijät löydetty: (.*)$/, 'Sleepwalkers found: $1'],
+  [/^Et hakenut paristoja kertaakaan$/, 'You never fetched any batteries'], [/^Hait paristoja 1 kerran$/, 'You fetched batteries once'], [/^Hait paristoja (\d+) kertaa$/, 'You fetched batteries $1 times'],
   [/^Koristeita paikoillaan: (.*)$/, 'Decorations up: $1'],
   [/^HAHMOKORTTI #(\d+)$/, 'CHARACTER CARD #$1'],
   [/^VIRTA (.*)$/, 'POWER $1'],
@@ -334,6 +376,7 @@ const SFX = {
       tone(t, 65, 0.35, 'sine', 0.7);
       noiseBurst(t, 0.25, 'lowpass', 260, 1, 0.7);
       noiseBurst(t + 0.05, 0.06, 'highpass', 2500, 1, 0.2);
+      SFX.lukko();
     } else {
       const o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain();
       o.type = 'sawtooth';
@@ -344,6 +387,24 @@ const SFX = {
       noiseBurst(t, 0.1, 'lowpass', 400, 1, 0.2);
     }
   },
+  // Sähkölukko: metallinen naksahdus ja lyhyt sähköinen surahdus
+  lukko() { if (!AC) return; const t = AC.currentTime + 0.12; noiseBurst(t, 0.04, 'bandpass', 3200, 4, 0.4); tone(t + 0.03, 120, 0.22, 'square', 0.05); tone(t + 0.03, 240, 0.16, 'sawtooth', 0.025); },
+  // Raskas hengitys: sisään- ja uloshengitys kohinasta, uloshengityksessä matala korahdus
+  breath(v) {
+    if (!AC) return; const t = AC.currentTime;
+    const h = (t0, a, d, f0, f1, q, p) => {
+      const s = noiseSrc(), f = AC.createBiquadFilter(), g = AC.createGain();
+      f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t0); f.frequency.linearRampToValueAtTime(f1, t0 + a + d);
+      env(g, t0, a, p, d); s.connect(f); f.connect(g); g.connect(master); s.start(t0, Math.random()); s.stop(t0 + a + d + 0.1);
+    };
+    h(t, 0.45, 0.25, 700, 1300, 1.6, 0.55 * v); h(t + 0.85, 0.2, 0.85, 900, 380, 1.4, 0.85 * v);
+    const o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(62, t + 0.85); o.frequency.linearRampToValueAtTime(44, t + 1.8);
+    f.type = 'lowpass'; f.frequency.value = 420; env(g, t + 0.85, 0.2, (mild() ? 0.08 : 0.16) * v, 0.8);
+    o.connect(f); f.connect(g); g.connect(master); o.start(t + 0.85); o.stop(t + 2);
+  },
+  beep(v) { if (!AC) return; const t = AC.currentTime; for (let i = 0; i < 3; i++) tone(t + i * 0.2, 1900, 0.09, 'square', 0.05 * v); },
+  korjaus() { if (!AC) return; const t = AC.currentTime; for (let i = 0; i < 3; i++) noiseBurst(t + i * 0.12, 0.05, 'bandpass', 2400, 4, 0.4); tone(t + 0.45, 660, 0.12, 'sine', 0.1); tone(t + 0.6, 990, 0.25, 'sine', 0.1); },
   cam() { if (!AC) return; const t = AC.currentTime; noiseBurst(t, 0.12, 'highpass', 3000, 0.7, 0.15); tone(t, 1200, 0.03, 'square', 0.03); },
   crunch(v) {
     if (!AC) return; const t = AC.currentTime;
@@ -597,8 +658,10 @@ const CAMS = [
   { id: 'autotalli', name: 'AUTOTALLI' },
   { id: 'aula', name: 'YLÄKERRAN AULA' },
   { id: 'ontelo', name: 'ONTELO' },
-  { id: 'parveke', name: 'PARVEKE' }
+  { id: 'parveke', name: 'PARVEKE' },
+  { id: 'katto', name: 'KATTO' }
 ];
+const camNo = id => String(CAMS.findIndex(k => k.id === id) + 1);
 // Pohjapiirustusten mukainen kartta (metreinä)
 const MAP1 = [
   { n: 'K', r: [0, 0, 6.2, 4.1], cam: 'keittio' },
@@ -608,7 +671,7 @@ const MAP1 = [
   { n: 'ET', r: [5.9, 4.1, 3.1, 3.0], cam: 'eteinen' },
   { n: '', r: [6.6, 7.1, 2.4, 2.5] },
   { n: '', r: [9.0, 4.1, 1.2, 1.6] },
-  { n: 'S', r: [9.0, 5.7, 1.6, 2.3], cam: 'pesuhuone' },
+  { n: 'S', r: [9.0, 5.7, 1.6, 2.3], cam: 'pesuhuone', c: [11.3, 6.05] }, // nappi pesuhuoneen kohdalla, ettei se peitä eteisen nappia
   { n: 'PH', r: [10.6, 4.1, 2.3, 3.9] },
   { n: 'LK', r: [9.4, 10.6, 3.3, 2.2], cam: 'lampokeskus' },
   { n: 'VAR', r: [12.9, 10.6, 3.6, 2.2] },
@@ -624,6 +687,7 @@ const MAP2 = [
   { n: '', r: [13.7, 0.6, 1.5, 3.0], cam: 'parveke' },
   { n: 'ONTELO', r: [0, 8.1, 13.7, 2.1] }
 ];
+const MAP3 = [{ n: 'KATTO', r: [0, 0, 7.4, 5], cam: 'katto' }];
 
 // Hahmot. side = kulkuaukko, jonka kautta hahmo hyökkää. camOf: reittipiste > kamera.
 const CHAR_DEFS = {
@@ -642,7 +706,7 @@ const CHAR_DEFS = {
   poro: {
     name: 'KULKUSPORO', intro: 4, path: ['autotalli', 'eteinen', 'aula', 'ovi'],
     side: 'door', interval: 5, atk16: 5, atk12: 8, sfx: 'jingle', eyes: [[-7, -112], [7, -112]],
-    pos: { autotalli: { x: 530, y: 330, s: 0.95 }, eteinen: { x: 440, y: 312, s: 0.95 }, aula: { x: 300, y: 332, s: 1.2 } },
+    pos: { autotalli: { x: 410, y: 334, s: 0.95 }, eteinen: { x: 410, y: 312, s: 0.95 }, aula: { x: 300, y: 332, s: 1.2 } },
     hint: 'Kulkuset kilisevät? Poro juoksee nopeasti: sulje ovi heti.'
   },
   tonttunukke: {
@@ -653,15 +717,15 @@ const CHAR_DEFS = {
     hint: 'Tassuttelua seinän sisällä? Sulje tonttuovi.'
   },
   nokipukki: {
-    name: 'NOKIPUKKI', intro: 10, path: ['lampokeskus', 'takkahuone', 'piippu'],
+    name: 'NOKIPUKKI', intro: 10, path: ['lampokeskus', 'takkahuone', 'katto', 'piippu'],
     side: 'chimney', interval: 7, atk16: 6, atk12: 9, sfx: 'soot', eyes: [[-6, -114], [6, -114]],
-    pos: { lampokeskus: { x: 190, y: 330, s: 0.9 }, takkahuone: { x: 330, y: 312, s: 1.0 } },
+    pos: { lampokeskus: { x: 190, y: 330, s: 0.9 }, takkahuone: { x: 330, y: 312, s: 1.0, to: [320, 226, 0.45] }, katto: { x: 236, y: 300, s: 0.85, from: 128, to: [330, 196, 0.4] } },
     hint: 'Nokea ropisee katosta? Sulje savupiipun pelti.'
   },
   lahja: {
     name: 'YLLÄTYSLAHJA', intro: 20, path: ['autotalli', 'eteinen', 'aula', 'ontelo', 'luukku'],
     side: 'hatch', interval: 5, atk16: 6, atk12: 9, sfx: 'musicbox', eyes: [[-6, -116], [6, -116]],
-    pos: { autotalli: { x: 110, y: 332, s: 0.75 }, eteinen: { x: 250, y: 332, s: 0.8 }, aula: { x: 470, y: 328, s: 1.0 }, ontelo: { x: 300, y: 262, s: 0.5, ex: 300 } },
+    pos: { autotalli: { x: 110, y: 332, s: 0.75 }, eteinen: { x: 250, y: 332, s: 0.8 }, aula: { x: 415, y: 328, s: 1.0 }, ontelo: { x: 300, y: 262, s: 0.5, ex: 300 } },
     hint: 'Soittorasia kilisee seinän takana? Sulje ontelon luukku.'
   }
 };
@@ -702,6 +766,8 @@ function buildSchedule(tStart) {
   const tPow = G.cfg.script === 'boss' ? 5 * G.cfg.hourLen : G.cfg.script === 'rush' ? 6 * G.cfg.hourLen - 13 : 6 * G.cfg.hourLen;
   const N = Math.round(diff(n, 'saapumiset')), gap = (tEnd - tStart) / N;
   const busy = {}, sched = []; let prev = -99;
+  // Osa möröistä on hiljaisia (luukusta 3): aukolla kuuluu vain raskas hengitys, ja sijainti pitää etsiä valolla
+  const pQuiet = n < 3 ? 0 : 0.35 + 0.2 * clamp((n - 3) / 20, 0, 1);
   for (let i = 0; i < N; i++) {
     let t = Math.max(tStart + gap * (i + 0.5) + rnd(-0.3, 0.3) * gap, prev + 1.2);
     const free = G.chars.filter(ch => (busy[ch.id] || -99) <= t - travelTime(ch.def, room));
@@ -709,11 +775,14 @@ function buildSchedule(tStart) {
     if (free.length) ch = free[Math.floor(Math.random() * free.length)];
     else { ch = G.chars.reduce((a, b) => ((busy[a.id] || 0) < (busy[b.id] || 0) ? a : b)); t = Math.max(t, (busy[ch.id] || 0) + travelTime(ch.def, room)); }
     if (t > tEnd) break;
-    sched.push({ t, id: ch.id, go: false }); busy[ch.id] = t + react + HOLD + 1.5; prev = t;
+    const quiet = Math.random() < pQuiet;
+    sched.push({ t, id: ch.id, go: false, quiet }); busy[ch.id] = t + (quiet ? Math.max(react, QUIET_MIN()) : react) + HOLD + 1.5; prev = t;
   }
+  if (pQuiet && sched.length && !sched.some(e => e.quiet)) sched[Math.floor(Math.random() * sched.length)].quiet = true;
+  const etsinta = sched.filter(e => e.quiet).length * activeOpenings(n).length * 1.5 * W_LIGHT; // valolla etsimisen virta
   G.sched = sched; G.room = room; G.react = react;
   const T0 = tPow - G.t, perArrival = HOLD + ENNAKKO + VALO_TARKISTUS * W_LIGHT;
-  const doorSec = IDLE * T0 + sched.length * perArrival + diff(n, 'kamerat') * T0 * W_CAM + diff(n, 'vara');
+  const doorSec = IDLE * T0 + sched.length * perArrival + diff(n, 'kamerat') * T0 * W_CAM + diff(n, 'vara') + etsinta;
   const r = G.power / doorSec; // % per oven sekunti
   G.cfg.drain = r * IDLE; G.cfg.useDrain = r;
   G.budget = { saapumiset: sched.length, reaktio: react, vara: diff(n, 'vara'), ovenSekunnit: doorSec };
@@ -727,18 +796,18 @@ const CARDS = {
   4: { name: 'KULKUSPORO', no: 3, sprite: 'poro', lines: ['Isän vanha poropehmo', 'autotallin ylähyllyltä.', '', 'Reitti: autotalli > eteinen >', 'aula > OVESI', 'NOPEA! Sulje ovi heti.', '', 'Sen kuulee: kilikili-kilikili.'] },
   5: { name: 'TONTTU-NUKKE', no: 4, sprite: 'tonttunukke', lines: ['Posliininukke, joka katosi', 'joulukoristelaatikosta.', '', 'Reitti: ontelo > TONTTUOVI', 'Tonttuovelle omat OVI- ja VALO-napit', '', 'Sen kuulee: tip tip tip...', 'ja pienen kulkusen.'] },
   9: { name: '???', no: 5, sprite: null, lines: ['Takkahuoneesta kuului yöllä', 'raapimista ja nokea ropisi.', '', 'Sirun huoneen kattoon', 'on ilmestynyt nokinen läikkä...', '', 'Kuka se on?', 'Avaa luukku 10 ja ota selvää.'] },
-  10: { name: 'NOKIPUKKI', no: 5, sprite: 'nokipukki', lines: ['Vanha joulupukkinukke, joka', 'putosi kerran takkaan.', '', 'Reitti: lämpökeskus > takka >', 'SAVUPIIPPU (katossa)', 'Pelti suljetaan omalla napillaan', '', 'Sen kuulee: nokea ropisee.'] },
+  10: { name: 'NOKIPUKKI', no: 5, sprite: 'nokipukki', lines: ['Vanha joulupukkinukke, joka', 'putosi kerran takkaan.', '', 'Reitti: lämpökeskus > takka >', 'katto > SAVUPIIPPU', 'Pelti suljetaan omalla napillaan', '', 'Sen kuulee: nokea ropisee.'] },
   19: { name: '???', no: 6, sprite: null, lines: ['Seinän takaa, ontelosta,', 'kuului soittorasian sävel.', '', 'Kuusen alta puuttuu yksi', 'lahjapaketti...', '', 'Kuka se on?', 'Avaa luukku 20 ja ota selvää.'] },
   20: { name: 'YLLÄTYSLAHJA', no: 6, sprite: 'lahja', lines: ['Lahja, jota kukaan ei', 'muista paketoineensa.', '', 'Reitti: autotalli > eteinen > aula', '> ontelo > LUUKKU sängyn yllä', 'Luukku suljetaan omalla napillaan', '', 'Sen kuulee: soittorasia.'] },
   23: { name: '???', no: 7, sprite: null, lines: ['Kaikki möröt ovat hiljaa.', 'Liian hiljaa.', '', 'Katolta kuului yöllä', 'TÖM... TÖM... TÖM...', '', 'Jouluaattona tulee joku iso.', 'Ole valmiina.'] }
 };
 // Alkutekstit ja puhelinviestit
 const STORY = {
-  3: [['3. joulukuuta', '', 'Pihalla seisoo lumiukko.', 'Kukaan meistä ei tehnyt sitä.', '', 'Nyt sitä ei näy pihalla...'], ['ÄITI:', 'Mummolassa on kiva olla!', 'Onko kaikki hyvin kotona?', 'Muista sulkea parvekkeen ovi.']],
-  4: [['4. joulukuuta', '', 'Autotallista kuuluu kulkusten kilinää.', 'Isän poropehmo ei ole hyllyllä.', '', 'VIRTAA ON NYT VÄHEMMÄN!', 'Yksi ovi kiinni vie virran 2 tunnissa.'], ['ISÄ:', 'Onko autotallissa kaikki ok?', 'Siellä on mun vanha poropehmo,', 'älä anna sen karata :)']],
+  3: [['3. joulukuuta', '', 'Pihalla seisoo lumiukko.', 'Kukaan meistä ei tehnyt sitä.', '', 'Nyt sitä ei näy pihalla...', '', 'Kuulet hengitystä, mutta et näe ketään?', 'Silloin tarvitset VALOA.'], ['ÄITI:', 'Mummolassa on kiva olla!', 'Onko kaikki hyvin kotona?', 'Muista sulkea parvekkeen ovi.']],
+  4: [['4. joulukuuta', '', 'Autotallista kuuluu kulkusten kilinää.', 'Isän poropehmo ei ole hyllyllä.', '', 'VIRTAA ON NYT VÄHEMMÄN!', 'Yksi ovi kiinni vie virran 2 tunnissa.', 'Autotallin hyllyllä on varaparistoja (+10 %).'], ['ISÄ:', 'Onko autotallissa kaikki ok?', 'Siellä on mun vanha poropehmo,', 'älä anna sen karata :)']],
   5: [['5. joulukuuta', '', 'Seinään on ilmestynyt TONTTUOVI.', 'Ei siinä ennen ollut ovea...', '', 'Ontelosta kuuluu tassuttelua.'], ['TAITO:', 'Tuun kotiin ylihuomenna!', 'Älä koske mun huoneeseen!!']],
   6: [['6. joulukuuta', 'Itsenäisyyspäivä', '', 'Ikkunoissa palavat kynttilät.', 'Taito tulee huomenna kotiin.', '', 'Pidä talo turvassa vielä yksi yö.'], ['ÄITI:', 'Hyvää itsenäisyyspäivää!', 'Taito tulee huomenna aamulla.']],
-  7: [['7. joulukuuta', '', 'Taito on kotona ja nukkuu', 'omassa huoneessaan.', '', 'Nyt et ole enää yksin.', 'Älä päästä mitään yläkertaan.'], null],
+  7: [['7. joulukuuta', '', 'Taito on kotona ja nukkuu', 'omassa huoneessaan.', '', 'Nyt et ole enää yksin.', 'Älä päästä mitään yläkertaan.', '', 'Taito kävelee joskus unissaan. Etsi hänet', 'kameroista ja klikkaa takaisin nukkumaan.'], null],
   8: [['8. joulukuuta', '', 'Piparitaikinaa on jäljellä.', 'Ei leivota enempää.', '', 'Ihan varmuuden vuoksi.'], ['TAITO:', 'Kuka söi kaikki piparit?', 'Pellillä on enää 7!']],
   9: [['9. joulukuuta', '', 'Takkahuoneesta kuului raapimista.', 'Nokea on lattialla.', '', 'Varmaan vain tuuli piipussa...'], ['ISÄ:', 'Älä sytytä takkaa ilman aikuista.', 'Ja muista nukkua välillä!']],
   10: [['10. joulukuuta', '', 'Sirun huoneen katossa on', 'nokinen SAVUPIIPUN REIKÄ.', '', 'Ei siinä ennen ollut reikää...'], ['ÄITI:', 'Mitä ihmettä? Ei meidän talossa', 'mene savupiippua Sirun huoneen', 'kautta. Nuku hyvin!']],
@@ -755,7 +824,7 @@ const STORY = {
   21: [['21. joulukuuta', 'Vuoden pisin yö', '', 'Kaikki kulkuaukot ovat nyt auki.', 'Kaikki möröt ovat hereillä.'], null],
   22: [['22. joulukuuta', '', 'Kaksi yötä jouluun.', 'Möröt eivät anna periksi.'], null],
   23: [['23. joulukuuta', '', 'Huomenna on jouluaatto.', 'Katolta kuuluu outoa töminää...'], null],
-  24: [['Jouluaatto', '', 'Tänä yönä kaikki heräävät.', 'Ja katolla odottaa joku iso.', '', 'Selviä tämä viimeinen yö,', 'niin joulu on pelastettu!'], null]
+  24: [['Jouluaatto', '', 'Tänä yönä kaikki heräävät.', 'Katolla tömisee jokin valtava.', '', 'Tämä on viimeinen yö.', 'Koko joulu on nyt sinusta kiinni.'], null]
 };
 const NIGHTS = {
   1: {
@@ -777,6 +846,70 @@ for (let n = 3; n <= 24; n++) {
     script: n === 6 ? 'rush' : n === 21 ? 'rush' : n === 24 ? 'boss' : null
   };
 }
+/* ---- KAUHU-pelitavan omat tekstit. TARINA käyttää yllä olevia lempeämpiä. Muoto: 'suomeksi|in English' (ilman |-merkkiä käännös on jo sanakirjassa) ---- */
+const FE = a => a && a.map(s => { const i = s.indexOf('|'); if (i < 0) return s; EN[s.slice(0, i)] = s.slice(i + 1); return s.slice(0, i); });
+EN['Katolla tömisee jokin valtava.'] = 'Something enormous is stomping on the roof.'; EN['Tämä on viimeinen yö.'] = 'This is the last night.'; EN['Koko joulu on nyt sinusta kiinni.'] = 'All of Christmas depends on you now.';
+const H_INTRO = {
+  1: ['1. joulukuuta', '', 'Muu perhe lähti joulureissuun.', 'Olet yksin kotona.', '', 'Keittiössä jäähtyy pellillinen pipareita.|A tray of gingerbread cookies is cooling in the kitchen.', 'Yksi niistä nousi ja käveli pois.|One of them got up and walked away.', '', 'Tämä yö on harjoitus. Peli neuvoo sinua.'],
+  2: ['2. joulukuuta', '', 'Toinen yö yksin kotona.', 'Tällä kertaa kukaan ei neuvo.', '', 'Keittiöstä kulkee muruja ovellesi asti.|A trail of crumbs leads from the kitchen to your door.', 'Se tietää, missä nukut.|It knows where you sleep.'],
+  3: ['3. joulukuuta', '', 'Pihalla seisoi eilen lumiukko.|Yesterday a snowman stood in the yard.', 'Kukaan ei tehnyt sitä.', '', 'Nyt pihalla on vain jäljet.|Now there are only tracks.', 'Ne johtavat sisään.|They lead inside.', '', 'Jos kuulet hengitystä mutta et näe ketään,|If you hear breathing but see no one,', 'sytytä VALO. Se on jo aivan lähellä.|turn on the LIGHT. It is already very close.'],
+  4: ['4. joulukuuta', '', 'Kulkuset kilisivät autotallissa koko yön.|Bells jingled in the garage all night long.', 'Isän poropehmo ei ole enää hyllyllä.|Dad\'s reindeer plushie is no longer on the shelf.', '', 'VIRTAA ON NYT VÄHEMMÄN!', 'Yksi ovi kiinni vie virran 2 tunnissa.', 'Autotallin hyllyllä on varaparistoja (+10 %).'],
+  5: ['5. joulukuuta', '', 'Seinään on ilmestynyt TONTTUOVI.', 'Se on kaiverrettu sisäpuolelta.|It was carved from the inside.', '', 'Joku ryömii seinien sisällä.|Someone is crawling inside the walls.', 'Se pysähtyy aina sinun kohdallesi.|It always stops right next to you.'],
+  6: ['6. joulukuuta', 'Itsenäisyyspäivä', '', 'Ikkunoissa palavat kynttilät.', 'Jokin puhaltaa niitä sammuksiin,|Something is blowing them out,', 'yksi kerrallaan.|one by one.', '', 'Taito tulee kotiin aamulla.|Taito comes home in the morning.', 'Selviä siihen asti.|Survive until then.'],
+  7: ['7. joulukuuta', '', 'Taito nukkuu omassa huoneessaan.|Taito is asleep in his own room.', 'Et vartioi enää vain itseäsi.|You are no longer guarding only yourself.', '', 'Taito kävelee unissaan.|Taito walks in his sleep.', 'Hän sanoo, että joku kutsuu häntä nimeltä.|He says someone is calling his name.', '', 'Etsi hänet kameroista ja klikkaa|Find him on the cameras and click', 'takaisin nukkumaan.|to send him back to bed.'],
+  8: ['8. joulukuuta', '', 'Piparitaikinaa oli illalla vielä jäljellä.|There was still gingerbread dough last night.', 'Aamulla kulho oli tyhjä ja uuni lämmin.|This morning the bowl was empty and the oven warm.', '', 'Kukaan meistä ei leiponut.|None of us did any baking.'],
+  9: ['9. joulukuuta', '', 'Takkahuoneesta kuului raapimista.', '', 'Nokiset jäljet alkavat takasta.|Sooty footprints begin at the fireplace.', 'Ne eivät johda takaisin.|They do not lead back.'],
+  10: ['10. joulukuuta', '', 'Huoneesi kattoon on auennut|In your ceiling there is now', 'nokinen SAVUPIIPUN REIKÄ.|a sooty CHIMNEY HOLE.', '', 'Sieltä putoaa nokea sängyllesi.|Soot falls from it onto your bed.', 'Ja joku hengittää piipussa.|And someone is breathing in the chimney.'],
+  11: ['11. joulukuuta', '', 'Ne tuntevat jo talon.|They know the house by now.', 'Ne tietävät, milloin katsot muualle.|They know when you look away.', '', 'Kuuntele tarkkaan.', 'Nekin kuuntelevat sinua.|They are listening to you, too.'],
+  12: ['12. joulukuuta', '', 'Huomenna Säde tulee kotiin.', 'Hän nukkuu aulassa patjallaan.', '', 'Juuri siellä, mistä ne kaikki kulkevat.|Right where all of them walk past.'],
+  13: ['13. joulukuuta', 'Lucian päivä', '', 'Säde nukkuu aulassa.', 'Ne kulkevat aivan hänen patjansa vierestä.|They pass right beside her mattress.', '', 'Jokainen niistä pysähtyy hetkeksi.|Each one of them stops for a moment.', 'Sitten ne kääntyvät sinun ovellesi.|Then they turn toward your door.'],
+  14: ['14. joulukuuta', '', 'Kymmenen yötä jouluun.|Ten nights until Christmas.', 'Ne ovat nälkäisiä.|They are hungry.', '', 'Piparit eivät enää kelpaa niille.|Cookies are no longer enough for them.'],
+  15: ['15. joulukuuta', '', 'Kulkuset kilisevät autotallissa.', 'Lunta narskuu parvekkeella.', 'Nokea ropisee katossa.', '', 'Ja sitten, kaikki yhtä aikaa,|And then, all at once,', 'ne hiljenevät.|they go silent.'],
+  16: ['16. joulukuuta', '', 'Valot himmenevät itsestään.|The lights are dimming by themselves.', 'Jokin syö talon virtaa.|Something is feeding on the power.', '', 'Jokainen turhaan suljettu ovi|Every door you close for nothing', 'vie sinut lähemmäs pimeää.|brings you closer to the dark.'],
+  17: ['17. joulukuuta', '', 'Tonttuovesta kuului kuiskaus:', '"Leikitäänkö?"', '', 'Et vastannut.|You did not answer.', '"Selvä. Minä aloitan."|"Fine. I\'ll start."'],
+  18: ['18. joulukuuta', '', 'Huomenna äiti ja isä', 'tulevat kotiin!', '', 'Myös ne tietävät sen.|They know it, too.', 'Tänä yönä niillä on kiire.|Tonight they are in a hurry.'],
+  19: ['19. joulukuuta', '', 'Koko perhe on kotona.', 'Kaikki nukkuvat. Paitsi sinä.|Everyone is asleep. Except you.', '', 'Seinän takana soi soittorasia.|A music box is playing behind the wall.', 'Kukaan muu ei kuule sitä.|No one else can hear it.'],
+  20: ['20. joulukuuta', '', 'Sänkysi yläpuolelle on sahattu LUUKKU.|A HATCH has been sawn above your bed.', 'Sahanpurut ovat tyynylläsi.|There is sawdust on your pillow.', '', 'Joku on jättänyt sinulle lahjan.|Someone has left you a present.', 'Paketti liikkuu.|The box is moving.'],
+  21: ['21. joulukuuta', 'Vuoden pisin yö', '', 'Kaikki kulkuaukot ovat nyt auki.', 'Kaikki möröt ovat hereillä.', '', 'Ne ovat odottaneet juuri tätä yötä.|This is the night they have been waiting for.'],
+  22: ['22. joulukuuta', '', 'Kerroit perheelle möröistä.|You told your family about the monsters.', 'He sanovat, ettei täällä ole ketään.|They say there is no one here.', '', 'Joku nauroi seinän sisällä.|Someone laughed inside the wall.'],
+  23: ['23. joulukuuta', '', 'Tänä yönä möröt vilkuilevat kattoon.|Tonight the monsters keep glancing at the roof.', 'Siellä kävelee jokin.|Something is walking up there.', '', 'Nekin pelkäävät sitä.|Even they are afraid of it.'],
+  24: ['Jouluaatto', '', 'Kaikki, minkä olet pitänyt ulkona,|Everything you have kept out', 'tulee tänä yönä sisään.|is coming in tonight.', '', 'TÖM... TÖM... TÖM...', '', 'Katolla on jokin, jota möröt pelkäävät.|On the roof is something the monsters fear.', 'Sillä on lista.|It has a list.', 'Listalla on enää yksi nimi.|There is only one name left on it.', '', 'SIRU']
+};
+for (const n in H_INTRO) H_INTRO[n] = ['LUUKKU ' + n, ...FE(H_INTRO[n])];
+const H_PHONE = {
+  2: ['ÄITI:', 'Miten eka yö meni?', 'Naapuri näki jonkun keittiön ikkunassa.|The neighbor saw someone in our kitchen.', 'Sehän olit sinä?|That was you, right?'],
+  3: ['ÄITI:', 'Näin lumiukon pihakamerasta.|I saw the snowman on the yard camera.', 'Miksi se katsoo sinun ikkunaasi?|Why is it staring at your window?', 'Muista sulkea parvekkeen ovi.'],
+  4: ['ISÄ:', 'Autotallin liiketunnistin hälytti taas.|The garage motion sensor went off again.', 'Siellä on vain mun vanha poropehmo.|There is only my old reindeer plushie.', 'Eihän se ole liikkunut?|It hasn\'t moved, has it?'],
+  5: ['TAITO:', 'Tuun kotiin ylihuomenna!', 'Kuka mun huoneessa on?|Who is in my room?', 'Näin just jonkun ikkunassa.|I just saw someone in the window.'],
+  6: ['ÄITI:', 'Taito tulee huomenna aamulla.', 'Jos joku koputtaa yöllä, älä avaa.|If someone knocks tonight, don\'t open.', 'Se ei ole kukaan meistä.|It won\'t be any of us.'],
+  8: ['TAITO:', 'Pellillä on enää 7 piparia.|Only 7 cookies left on the tray.', 'Illalla ne makasivat selällään.|Last night they were lying down.', 'Nyt ne seisovat.|Now they are standing.'],
+  9: ['ISÄ:', 'Älä sytytä takkaa.|Don\'t light the fire.', 'Naapuri kuuli piipustamme naurua.|The neighbor heard laughter in our chimney.'],
+  10: ['ÄITI:', 'Savupiippu? Sinun huoneessasi?|A chimney? In your room?', 'Ei siinä kohtaa taloa ole piippua.|There is no chimney in that part of the house.', 'Älä katso sinne ylös.|Don\'t look up there.'],
+  12: ['SÄDE:', 'Siru! Tuun huomenna!', 'Kuka siellä aulassa seisoo?|Who is standing in the lobby?', 'Se vilkutti mulle.|It waved at me.'],
+  14: ['ISÄ:', 'Säde soitti yöllä ja kuiskasi.|Säde called at night, whispering.', 'Hän kysyi, kuka patjan vieressä istuu.|She asked who is sitting by her mattress.', 'Sehän olit sinä?|That was you, right?'],
+  16: ['ÄITI:', 'Joku lähetti teille paketin.|Someone sent you a package.', 'Lähettäjän kohdalla ei lue mitään.|There is no sender on it.', 'Älkää avatko sitä.|Don\'t open it.'],
+  18: ['ISÄ:', 'Huomenna ollaan kotona!', 'Olkaa hiljaa siihen asti.|Stay quiet until then.', 'Ihan hiljaa.|Very quiet.']
+};
+for (const n in H_PHONE) FE(H_PHONE[n]).forEach((l, i) => { H_PHONE[n][i] = l; });
+const H_CARD = {
+  1: ['Se leivottiin hymyilemään.|It was baked to smile.', 'Hymy ei enää lähde pois.|Now the smile won\'t come off.', '', 'Reitti: keittiö > olohuone >', 'eteinen > aula > SINUN OVESI', '', 'Sen kuulee: rapsis, rapsis.', 'Suljettu ovi pysäyttää sen.'],
+  2: ['Piparimies ei herännyt yksin.|The gingerbread man did not wake up alone.', '', 'Parvekkeella näkyi aamulla', 'isoja, pyöreitä jälkiä lumessa...', 'Ne päättyvät ikkunasi alle.|They end beneath your window.', '', 'Avaa luukku 3, jos uskallat.|Open day 3, if you dare.'],
+  3: ['Kukaan ei tehnyt sitä.', 'Se ei sula sisälläkään.|It doesn\'t melt, not even indoors.', '', 'Reitti: parveke > aula > OVESI', 'Hidas. Sillä on koko yö aikaa.|Slow. It has all night.', '', 'Sen kuulee: narsk, narsk.', 'Suljettu ovi pysäyttää sen.'],
+  4: ['Isän vanha poropehmo. Se odotti|Dad\'s old reindeer plushie. For years it waited', 'hyllyllä vuosia, että katsoisit pois.|on the shelf for you to look away.', '', 'Reitti: autotalli > eteinen >', 'aula > OVESI', 'NOPEA! Sulje ovi heti.', '', 'Sen kuulee: kilikili-kilikili.'],
+  5: ['Posliininukke, joka katosi laatikosta.|A porcelain doll that vanished from its box.', 'Laatikko oli yhä teipattu kiinni.|The box was still taped shut.', '', 'Reitti: ontelo > TONTTUOVI', 'Tonttuovelle omat OVI- ja VALO-napit', '', 'Sen kuulee: tip tip tip...', 'ja pienen kulkusen.'],
+  9: ['Takkahuoneesta kuului yöllä', 'raapimista ja nokea ropisi.', '', 'Kattoosi on ilmestynyt nokinen läikkä.|A sooty stain has appeared on your ceiling.', 'Se kasvaa.|It is growing.', '', 'Avaa luukku 10, jos uskallat.|Open day 10, if you dare.'],
+  10: ['Vanha pukkinukke putosi kerran takkaan.|An old Santa doll once fell into the fireplace.', 'Kukaan ei auttanut sitä ylös.|No one helped it out.', '', 'Reitti: lämpökeskus > takka >', 'katto > SAVUPIIPPU', 'Pelti suljetaan omalla napillaan', '', 'Sen kuulee: nokea ropisee.'],
+  19: ['Seinän takana soi soittorasia.', 'Kukaan ei ole vetänyt sitä.|No one has wound it up.', '', 'Kuusen alta puuttuu yksi paketti.|One present is missing from under the tree.', 'Kortissa luki sinun nimesi.|The tag had your name on it.', '', 'Avaa luukku 20, jos uskallat.|Open day 20, if you dare.'],
+  20: ['Lahja, jota kukaan ei paketoinut.|A present that nobody wrapped.', 'Se avaa itse itsensä.|It opens itself.', '', 'Reitti: autotalli > eteinen > aula', '> ontelo > LUUKKU sängyn yllä', 'Luukku suljetaan omalla napillaan', '', 'Sen kuulee: soittorasia.'],
+  23: ['Kaikki möröt ovat hiljaa.', 'Ne ovat piiloutuneet.|They are hiding.', '', 'Katolta kuului yöllä', 'TÖM... TÖM... TÖM...', '', 'Se ei etsi ovea.|It is not looking for a door.', 'Se ei tarvitse sellaista.|It does not need one.']
+};
+for (const n in H_CARD) FE(H_CARD[n]).forEach((l, i) => { H_CARD[n][i] = l; });
+const H_ARRIVE = { 6: FE(['Taito nukkuu nyt omassa huoneessaan.', 'Joku seurasi autoa kotiin asti.|Something followed the car all the way home.']), 12: FE(['Säde nukkuu aulassa patjallaan.', 'Hän kysyi heti, kuka portaissa seisoo.|She asked at once who is standing on the stairs.']), 18: FE(['Koko perhe on taas yhdessä.', 'Kaikki ovat saman katon alla. Nekin.|Everyone is under one roof. So are they.']) };
+const H_DECO = { 11: 'Saunan ovelle tuli pieni saunatonttu. Se seuraa sinua katseellaan.|A little sauna elf now sits by the sauna door. Its eyes follow you.', 16: 'Lämminvesivaraaja sai tonttulakin. Nyt sekin näyttää katsovan.|The water heater got a Santa hat. Now it seems to be watching, too.', 19: 'Ontelossa on nyt valot. Olisi ollut parempi olla näkemättä sinne.|The crawlspace has lights now. It was better not seeing inside.', 21: 'Kuusen alle ilmestyi lisää lahjoja. Kukaan ei ole tuonut niitä.|More presents appeared under the tree. Nobody brought them.' };
+for (const n in H_DECO) H_DECO[n] = FE([H_DECO[n]])[0];
+FE(['Nyt sen löytää kauempaakin. Vielä yksi yö...|Now it can be found from far away. One more night...', 'Jokin raapi tiensä kattosi läpi...|Something clawed its way through your ceiling...', 'KOHTAA SE UUDELLEEN|FACE IT AGAIN', 'Se jäi huoneeseesi.|It is still in your room.']);
+const introOf = n => mild() ? NIGHTS[n].intro : H_INTRO[n];
+const cardLines = n => mild() || !H_CARD[n] ? NIGHTS[n].card.lines : H_CARD[n];
 // Perheen saapumiset luukkujen jälkeen
 const ARRIVALS = {
   6: { who: 'taito', title: 'TAITO TULI KOTIIN!', lines: ['Taito nukkuu nyt omassa huoneessaan.', 'Sinä vartioit koko taloa.'] },
@@ -786,7 +919,7 @@ const ARRIVALS = {
 
 /* ---------------- OHJATTU HARJOITUS (luukku 1) ---------------- */
 const RECT = {
-  camBar: [150, 338, 200, 18],
+  camBar: [150, 332, 200, 24],
   power: [4, 316, 130, 38]
 };
 function pip() { return G.chars[0]; }
@@ -1414,6 +1547,18 @@ const CAM_PAINT = {
     for (let i = 0; i < 17; i++) line(x, 20 + i * 38, 230, 20 + i * 38, 330, '#3a3a40', 4);
     line(x, 0, 330, 640, 330, '#3a3a40', 5);
     rect(x, 0, 226, 640, 5, '#e8eef8');
+  },
+  katto(x) { // luminen katto, kuu ja takan vanha tiilipiippu
+    skyFill(x, 0, 0, W, H);
+    circ(x, 396, 62, 26, '#f2ecd0'); circ(x, 388, 56, 5, '#ddd6b4'); circ(x, 404, 70, 4, '#ddd6b4');
+    for (let i = 0; i < 15; i++) { const tx = i * 46 - 10, th = 40 + (i * 37 % 44); poly(x, [tx, 214, tx + 22, 214 - th, tx + 44, 214], '#0a1020'); }
+    poly(x, [0, 200, 640, 182, 640, 360, 0, 360], '#cfd6e6');
+    for (let i = 1; i < 7; i++) { const y = 200 + i * i * 3.6; line(x, 0, y, 640, y - 18 + i, '#b2bbd0', 2); }
+    line(x, 0, 200, 640, 182, '#f4f7ff', 7);
+    poly(x, [146, 214, 236, 262, 186, 268, 90, 220], '#aeb7cc'); // piipun varjo lumella
+    rect(x, 84, 100, 62, 118, '#7a3a2e');
+    for (let r = 0; r < 10; r++) { line(x, 84, 110 + r * 11, 146, 110 + r * 11, '#4e241c', 1.5); for (let k = 0; k < 4; k++) { const bx = 92 + k * 16 + (r % 2) * 8; if (bx < 146) line(x, bx, 99 + r * 11, bx, 110 + r * 11, '#4e241c', 1.5); } }
+    rect(x, 78, 92, 74, 12, '#5c2c22'); rect(x, 76, 86, 78, 8, '#e8eef8'); ell(x, 115, 219, 44, 7, '#e2e8f4');
   }
 };
 const camBg = {}, camBgKeys = [];
@@ -1437,13 +1582,28 @@ const CAM_LIVE = {
     const pts = [[440, 120], [462, 128], [430, 160], [470, 170], [420, 200], [480, 205], [451, 145], [445, 190]];
     pts.forEach((p, i) => { if ((Math.floor(T * 2) + i) % 3) circ(c, p[0], p[1], 2, cols[i % 5]); });
   },
+  ontelo(c) { drawAtticOpenings(c); },
+  katto(c) {
+    if (!ST().lite) for (let i = 0; i < 5; i++) { const f = (T * 0.16 + i / 5) % 1; circ(c, 115 + Math.sin(T * 0.7 + i) * 5 + f * 34, 84 - f * 70, 6 + f * 13, 'rgba(120,125,145,' + 0.22 * (1 - f) + ')'); }
+    drawSnow(c, 0.8); drawFlue(c);
+  },
   takkahuone(c) {
     const f = 0.25 + Math.sin(T * 9) * 0.06 + Math.random() * 0.06;
     const g = c.createRadialGradient(320, 186, 4, 320, 186, 70);
     g.addColorStop(0, 'rgba(255,110,30,' + (f + 0.15) + ')'); g.addColorStop(1, 'rgba(255,80,20,0)');
     c.fillStyle = g; c.fillRect(240, 130, 160, 110);
   },
-  lampokeskus(c) { if (Math.floor(T * 1.5) % 2) circ(c, 440, 124, 3, '#ff3030'); txt(c, '58°', 418, 124, 10, '#40ff80'); },
+  lampokeskus(c) {
+    if (heatBroken()) {
+      const on = Math.floor(T * 4) % 2;
+      rect(c, 404, 114, 42, 20, on ? '#a01010' : '#220404'); txt(c, 'VIKA', 425, 125, 10, on ? '#fff' : '#ff5050', 'center');
+      c.strokeStyle = 'rgba(255,220,80,' + (0.5 + Math.sin(T * 6) * 0.4) + ')'; c.lineWidth = 2; c.strokeRect(396, 106, 58, 48);
+      txt(c, 'KORJAA!', 425, 166, 11, '#ffe48a', 'center', '#000');
+      if (Math.random() < 0.3) circ(c, rnd(400, 450), rnd(148, 158), rnd(1, 2.5), '#ffe080');
+      return;
+    }
+    if (Math.floor(T * 1.5) % 2) circ(c, 440, 124, 3, '#ff3030'); txt(c, '58°', 418, 124, 10, '#40ff80');
+  },
   aula(c) {
     if (G && G.closed.door) { rect(c, 392, 96, 58, 144, '#a8a6a2'); rect(c, 400, 104, 42, 56, '#9a9894'); rect(c, 400, 168, 42, 62, '#9a9894'); circ(c, 400, 168, 2.5, '#666'); }
     if (G && G.lit.door && !G.closed.door) { c.fillStyle = 'rgba(255,220,140,0.25)'; c.fillRect(392, 96, 58, 144); }
@@ -1451,15 +1611,114 @@ const CAM_LIVE = {
   parveke(c) { drawSnow(c, 1); }
 };
 
+/* ---- Sirun huoneen aukot toiselta puolelta nähtynä: tonttuovi ja luukku ontelossa (kamera 9), piippu katolla (kamera 11) ---- */
+const hasOpening = id => !!G && activeOpenings(G.n || 1).some(o => o.id === id);
+// piste ontelon vasemmalla seinällä: t = syvyys, f = korkeus (0 katto, 1 lattia)
+const atticWall = (t, f) => { const s = 1 / (1 + 7 * t); return [330 - 360 * s, 205 + (-215 + 395 * f) * s]; };
+function camLed(c, x, y, id) { circ(c, x, y, 4.5, G.closed[id] ? 'rgba(255,60,40,0.35)' : 'rgba(60,230,100,0.3)'); circ(c, x, y, 2, G.closed[id] ? '#ff3a30' : '#3ae060'); }
+function drawAtticOpenings(c) {
+  for (const [id, t0, t1, f0, f1, label] of [['hatch', 0.028, 0.08, 0.42, 0.72, 'LUUKKU'], ['elf', 0.115, 0.175, 0.74, 1, 'TONTTUOVI']]) {
+    if (!hasOpening(id)) continue;
+    const a = atticWall(t0, f0), b = atticWall(t1, f0), d = atticWall(t1, f1), e = atticWall(t0, f1), q = [...a, ...b, ...d, ...e];
+    if (G.closed[id]) { poly(c, q, id === 'elf' ? '#6a2c1c' : '#8e8d89'); line(c, (a[0] + e[0]) / 2 + 4, (a[1] + e[1]) / 2, (b[0] + d[0]) / 2 - 4, (b[1] + d[1]) / 2, 'rgba(0,0,0,0.35)', 2); }
+    else { poly(c, q, G.lit[id] ? '#ffe2a0' : '#7a5a78'); glow(c, (a[0] + d[0]) / 2, (a[1] + d[1]) / 2, 55, G.lit[id] ? 0.4 : 0.14); } // Sirun huoneen valo kajastaa aukosta
+    c.strokeStyle = '#d8c8a0'; c.lineWidth = 2; poly(c, q); c.stroke();
+    camLed(c, b[0] + 7, b[1] + 8, id);
+    txt(c, label, (a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 9, 8, '#ffe9b0', 'center', '#000');
+  }
+}
+const FLUE = [302, 184, 56, 66]; // katolle ilmestynyt outo piippu (x, yläreuna, leveys, korkeus); siitä pääsee Sirun huoneen kattoon
+function drawFlue(c) {
+  if (!hasOpening('chimney')) return;
+  const [x, y, w, h] = FLUE;
+  ell(c, x + w / 2, y + h + 2, w * 0.95, 11, 'rgba(12,10,14,0.5)'); // noki lumella
+  poly(c, [x + 3, y + 4, x + w - 3, y + 4, x + w, y + h, x, y + h + 3], '#2c2628');
+  for (let r = 1; r < 6; r++) line(c, x + 3, y + 4 + r * 11, x + w - 3, y + 3 + r * 11, '#171315', 1.5);
+  poly(c, [x + 10, y + 8, x + 18, y + 8, x + 15, y + 40], '#0c0a0c'); poly(c, [x + 34, y + 8, x + 44, y + 8, x + 41, y + 52], '#0c0a0c');
+  rect(c, x - 4, y - 4, w + 8, 10, '#3a3336');
+  if (G.closed.chimney) { rect(c, x - 2, y - 9, w + 4, 7, '#8a8a94'); line(c, x + 2, y - 7, x + w - 2, y - 7, '#b8b8c2', 1.5); }
+  else { ell(c, x + w / 2, y - 3, w / 2 - 3, 5, G.lit.chimney ? '#ffe2a0' : '#6a4a5c'); glow(c, x + w / 2, y - 8, 46, G.lit.chimney ? 0.5 : 0.14); }
+  camLed(c, x + w + 12, y + 8, 'chimney');
+  txt(c, 'PIIPPU', x + w / 2, y + h + 18, 8, '#ffe9b0', 'center', '#000');
+}
+/* ---- Luukku 24: Pahapukki laskeutuu porovaljakolla katolle juuri ennen kello viittä. Näkyy vain, jos katsoo kattokameraa. ---- */
+const LAND = 10; // sekuntia ennen loppuvastusta
+const landTime = () => G && G.cfg.script === 'boss' && !G.script ? G.t - (5 * G.cfg.hourLen - LAND) : -1;
+function updateLanding(dt) {
+  const t = landTime(), see = G.cam && G.camId === 'katto';
+  if (t < 0 || G.powerOut) return;
+  if (see && t < 4.6) { G.bellT = (G.bellT || 0) - dt; if (G.bellT <= 0) { G.bellT = 1.1; SFX.jingle(0.35); } }
+  if (t >= 4.5 && !G.landed) { G.landed = true; if (see) { SFX.stomp(0.9); G.shake = 0.8; } }
+  if (t >= 8.4 && !G.landGrowl) { G.landGrowl = true; if (see) SFX.growl(); }
+  if (see && t > 9.3) G.glitch = Math.max(G.glitch, 0.9);
+}
+function drawSleighDeer(c, x, y, s, run, i) { // sivulta, katse oikealle; (x, y) = kavioiden taso
+  const col = mild() ? '#5a3c26' : '#1c1212';
+  c.save(); c.translate(x, y); c.scale(s, s);
+  [[-15, 0], [-10, 2.2], [11, 1.1], [16, 3.3]].forEach(([lx, ph]) => { const a = run ? Math.sin(T * 11 + ph + i) * 9 : 0; line(c, lx, -22, lx + a * 0.5, -11, col, 4); line(c, lx + a * 0.5, -11, lx + a, 0, col, 3); });
+  ell(c, 0, -27, 21, 10, col); poly(c, [10, -32, 19, -24, 30, -46, 22, -50], col); ell(c, 31, -49, 10, 5.5, col, 0.25);
+  line(c, -20, -31, -25, -36, col, 4);
+  for (const d of [0, 5]) { line(c, 25 - d, -53, 19 - d, -68, '#6a5a44', 2); line(c, 21 - d, -62, 28 - d, -70, '#6a5a44', 2); }
+  line(c, 12, -36, 17, -21, '#8a1a1a', 3);
+  circ(c, 40, -47, 2.4, i === 2 ? '#ff3030' : '#0a0606');
+  circ(c, 31, -51, mild() ? 1.4 : 1.9, mild() ? '#fff' : '#ff2a20');
+  c.restore();
+}
+function drawLanding(c) {
+  const t = landTime(); if (t < 0) return;
+  // valjakon paikka: liuku ylhäältä vasemmalta kuun editse katolle
+  const f = clamp(t / 4.5, 0, 1), e = 1 - Math.pow(1 - f, 1.7), air = f < 1, slide = air ? 0 : 1 - Math.pow(1 - clamp((t - 4.5) / 0.9, 0, 1), 2);
+  const s = 0.42 + 0.62 * e, x = -230 + 345 * e + slide * 42, y = 40 + 274 * Math.pow(e, 1.5) + (air ? Math.sin(T * 4) * 3 : 0), tilt = air ? 0.3 * (1 - e * 0.7) : 0;
+  c.save(); c.translate(x, y); c.rotate(tilt); c.scale(s, s);
+  line(c, 34, -24, 262, -30, '#6a4a2a', 1.5); // ohjakset
+  for (let i = 0; i < 3; i++) drawSleighDeer(c, 96 + i * 72, 0, 1, t < 5.1, i);
+  // reki, säkki ja ajaja
+  circ(c, -38, -40, 22, '#3a2c20'); poly(c, [-46, -58, -30, -58, -38, -68], '#3a2c20');
+  if (t < 6) c.drawImage(spr('paha'), -56, -106, 112, 112);
+  poly(c, [-62, -48, -50, -46, -40, -22, 24, -22, 38, -42, 48, -40, 38, -8, -48, -8], mild() ? '#a02028' : '#5a0c10');
+  line(c, -62, -48, -50, -46, '#d8b040', 3); line(c, 36, -42, 48, -40, '#d8b040', 3);
+  line(c, -58, 0, 46, 0, '#b89030', 3); line(c, 46, 0, 58, -12, '#b89030', 3); line(c, -30, -8, -30, 0, '#b89030', 2.5); line(c, 22, -8, 22, 0, '#b89030', 2.5);
+  c.restore();
+  if (!air && t < 5.8) for (let i = 0; i < 14; i++) { const k = clamp((t - 4.5) / 1.3, 0, 1); circ(c, x - 60 + i * 28 + Math.sin(i * 7) * 14, y - Math.sin(k * Math.PI) * (18 + i * 5 % 30), 3 + i % 3, 'rgba(235,242,255,' + (1 - k) * 0.8 + ')'); }
+  if (t >= 6) { // Pahapukki nousee reestä ja kävelee kohti kameraa
+    const k = clamp((t - 6) / 3.4, 0, 1), px = x + 175 * k, py = y - 6 + 52 * k, ps = 0.72 * s + 1.15 * k * k, bob = k < 1 ? Math.abs(Math.sin(T * 6)) * 4 : 0;
+    c.drawImage(spr('paha'), px - 80 * ps, py - bob - 150 * ps, 160 * ps, 160 * ps);
+    if (!mild()) BOSS.def.eyes.forEach(([ex, ey]) => { circ(c, px + ex * ps, py - bob + ey * ps, 4.5 * ps, 'rgba(255,40,30,0.3)'); circ(c, px + ex * ps, py - bob + ey * ps, 1.9 * ps, '#ff3a28'); });
+  }
+}
+// Mörkö juuri nyt Sirun aukolla: se näkyy aukon takana olevassa kamerassa siihen asti, kun se lähtee tai hyökkää
+const OPEN_CAM = { door: 'aula', elf: 'ontelo', hatch: 'ontelo', chimney: 'katto' };
+const OPEN_POS = { door: [421, 246, 0.86], elf: [168, 316, 0.5], hatch: [78, 322, 0.82] };
+function drawAtOpenings(c, id) {
+  for (const side of Object.keys(OPEN_CAM)) {
+    if (OPEN_CAM[side] !== id) continue;
+    atOpening(side).slice(0, 3).forEach((ch, i) => {
+      const img = SPR[ch.id + (mild() ? 'Mild' : 'Scary')], sh = SPR[ch.id + (mild() ? 'MildSh' : 'ScarySh')];
+      if (side === 'chimney') { // pää edellä piipussa: vain jalat ja takin helma sojottavat ylös
+        const [x, y, w] = FLUE, k = 0.72, kick = Math.sin(T * 7) * 3;
+        c.save(); c.beginPath(); c.rect(x - 40, 0, w + 80, y - 3); c.clip(); c.translate(x + w / 2 + kick, y - 52); c.rotate(Math.PI + kick * 0.03);
+        c.drawImage(img, -80 * k, -150 * k, 160 * k, 160 * k); c.restore();
+        for (let j = 0; j < 6; j++) { const f = (T * 0.8 + j / 6) % 1; circ(c, x + (j * 17) % w + Math.sin(j) * f * 20, y - 6 - Math.sin(f * Math.PI) * 26 + f * 50, 1.8, 'rgba(12,10,10,' + (1 - f) + ')'); }
+        return;
+      }
+      // selin kameraan aukkoa vasten: tumma hahmo, joka huojuu ja yrittää sisään
+      const [px, py, s] = OPEN_POS[side], x = px - i * 26 + Math.sin(T * 5 + i) * 2, push = 1 + Math.max(0, Math.sin(T * 3)) * 0.03;
+      c.save(); c.translate(x, py); c.scale(push, push);
+      c.drawImage(img, -80 * s, -150 * s, 160 * s, 160 * s); c.globalAlpha = 0.6; c.drawImage(sh, -80 * s, -150 * s, 160 * s, 160 * s); c.restore();
+    });
+  }
+}
+
 // Kotiin tulleet perheenjäsenet nukkuvat (vain siluetteina, heille ei koskaan tapahdu mitään)
 function drawFamilyCam(c, id) {
   if (id !== 'aula' || !G) return;
   const zz = (x, y) => { const k = (T * 0.6) % 1; c.globalAlpha = 1 - k; txt(c, 'z', x + k * 8, y - k * 14, 8 + k * 4, '#cfe0ff', 'center'); c.globalAlpha = 1; };
-  if (G.n >= 7) { // Taito omassa huoneessaan oviaukon takana
+  const away = who => G.walkers.some(w => w.who.id === who && !w.home);
+  if (G.n >= 7 && !away('taito')) { // Taito omassa huoneessaan oviaukon takana
     rect(c, 160, 204, 54, 22, '#1c2a44'); ell(c, 186, 204, 22, 8, '#23345a'); circ(c, 168, 200, 6, '#2a2218');
     zz(172, 190);
   }
-  if (G.n >= 13) { // Säde patjalla aulassa
+  if (G.n >= 13 && !away('sade')) { // Säde patjalla aulassa
     ell(c, 120, 312, 66, 14, '#4a3a6a', -0.03); circ(c, 50, 310, 8, '#3a2a1a'); ell(c, 60, 316, 10, 5, '#8a7aa0');
     zz(52, 296);
   }
@@ -1520,9 +1779,100 @@ const TONTTU_SOUND = 15, TONTTU_CALL = 2.6; // sekunteja: kuinka kauan tonttu ä
 function tonttuVisible() { const k = G.tonttu, h = G.cfg.hourLen; return k.shown && !k.got && G.t < (k.hour + 1) * h; }
 function collectTonttu() {
   if (!G || G.tonttu.got) return;
-  G.tonttu.got = true; G.tonttuMsg = 3;
+  G.tonttu.got = true;
   if (!save.tontut.includes(G.n)) { save.tontut.push(G.n); persist(); }
+  nightMsg('TONTTU KERÄTTY!', 'Tontut: ' + save.tontut.length + ' / 24');
   SFX.collect();
+}
+function nightMsg(a, b) { G.msg = { a, b, t: 3 }; }
+/* ---- Unissakävelijät: kotiin tulleet perheenjäsenet kävelevät yöllä johonkin huoneeseen ja odottavat siellä klikkausta ---- */
+const WALK_WHO = [
+  { id: 'taito', name: 'TAITO', from: 7, h: 116, col: '#6f86bd' },
+  { id: 'sade', name: 'SÄDE', from: 13, h: 98, col: '#9a7cc0', pony: true },
+  { id: 'aiti', name: 'ÄITI', from: 19, h: 156, col: '#b07a94', pony: true },
+  { id: 'isa', name: 'ISÄ', from: 19, h: 168, col: '#6c9a8c' }
+];
+const WALK_ROOMS = ['keittio', 'olohuone', 'takkahuone', 'eteinen', 'pesuhuone', 'autotalli', 'aula'];
+const walkersFor = n => WALK_WHO.filter(w => w.from <= n);
+const WALK_TOTAL = WALK_WHO.reduce((a, w) => a + 25 - w.from, 0);
+const walkKey = (n, w) => n + ':' + w.id;
+const walkFound = n => walkersFor(n).filter(w => save.unissa.includes(walkKey(n, w))).length;
+function makeWalkers(n, avoid) {
+  const rooms = WALK_ROOMS.filter(r => r !== avoid).sort(() => Math.random() - 0.5);
+  return walkersFor(n).map(who => {
+    const i = rooms.findIndex(r => !(who.id === 'sade' && r === 'aula')), cam = rooms.splice(i, 1)[0];
+    return { who, cam, goal: rnd(170, 400), x: -50, start: rnd(3, 16), got: false, home: false, outT: 0 };
+  });
+}
+function updateWalkers(dt) {
+  for (const w of G.walkers) {
+    if (w.home || G.t < w.start) continue;
+    if (!w.got) w.x = Math.min(w.goal, w.x + 45 * dt);
+    else { w.x -= 60 * dt; w.outT += dt; if (w.x < -60) w.home = true; }
+  }
+}
+function collectWalker(w) {
+  if (!G || w.got) return;
+  w.got = true; const k = walkKey(G.n, w.who);
+  if (!save.unissa.includes(k)) { save.unissa.push(k); persist(); }
+  nightMsg(w.who.name + ' LÖYTYI!', 'Takaisin nukkumaan. Unissakävelijät: ' + save.unissa.length + ' / ' + WALK_TOTAL);
+  SFX.collect();
+}
+function drawWalker(c, w) {
+  const moving = w.got || w.x < w.goal, y = 332, h = w.who.h, bob = moving ? 0 : Math.sin(T * 1.4) * 1.5;
+  drawPerson(c, w.x + bob, y, h, moving ? T * 5 : 0, w.who.col, { ponytail: w.who.pony, sleep: w.got ? -1 : 1 });
+  for (let i = 0; i < 2; i++) { const k = (T * 0.5 + i * 0.5) % 1; c.globalAlpha = 1 - k; txt(c, 'z', w.x + 14 + k * 12, y - h - 4 - k * 22, 10 + k * 6, '#e6efff', 'center', '#000'); }
+  c.globalAlpha = 1;
+}
+/* ---- Paristot autotallin hyllyllä: kerran yössä +10 % virtaa ---- */
+const PACK = { cam: 'autotalli', x: 84, y: 171 };
+function collectPack() {
+  if (!G || !G.pack || G.pack.got) return;
+  G.pack.got = true; save.paristot++; persist(); G.power += 10; nightMsg('PARISTOT KERÄTTY!', '+10 % virtaa'); SFX.collect();
+}
+function drawPack(c) {
+  const { x, y } = PACK; glow(c, x, y - 9, 30, 0.35 + Math.sin(T * 3) * 0.12);
+  for (let i = 0; i < 3; i++) { const bx = x - 15 + i * 11; rect(c, bx, y - 18, 9, 18, '#1c1c20'); rect(c, bx, y - 18, 9, 6, '#e0a030'); rect(c, bx + 3, y - 21, 3, 3, '#ddd'); }
+  txt(c, '+', x + 0.5, y - 5, 9, '#fff', 'center');
+}
+/* ---- Lämmitysvika: noin joka kymmenes yö pannuhuone alkaa piipata; korjaamatta huoneet jäätyvät hitaasti ---- */
+const HEAT_CHANCE = 0.1, FROST_TIME = 70; // sekunteja täyteen huurteeseen
+const heatBroken = () => !!(G && G.heat && G.heat.on && !G.heat.fixed);
+function updateHeat(dt) {
+  const h = G.heat; if (!h) return;
+  if (!h.on && G.t >= h.at) { h.on = true; h.beepT = 0; }
+  if (heatBroken()) {
+    h.frost = Math.min(1, h.frost + dt / FROST_TIME); h.beepT -= dt;
+    if (h.beepT <= 0) { h.beepT = 4; SFX.beep(G.cam && G.camId === 'lampokeskus' ? 1.4 : 0.8); }
+  } else h.frost = Math.max(0, h.frost - dt / 5);
+}
+function fixHeat() { if (!heatBroken()) return; G.heat.fixed = true; nightMsg('LÄMMITYS KORJATTU!', 'Huoneet lämpenevät taas.'); SFX.korjaus(); }
+let _frostCv = null;
+function frostCv() {
+  if (_frostCv) return _frostCv;
+  const [cv0, x] = mkBg();
+  const g = x.createRadialGradient(W / 2, H / 2, 70, W / 2, H / 2, 370);
+  g.addColorStop(0, 'rgba(205,228,250,0.10)'); g.addColorStop(0.45, 'rgba(205,228,250,0.42)'); g.addColorStop(1, 'rgba(230,242,255,0.95)');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  seed = 77; x.lineCap = 'round';
+  const branch = (px, py, a, len, w, d) => {
+    const ex = px + Math.cos(a) * len, ey = py + Math.sin(a) * len;
+    line(x, px, py, ex, ey, 'rgba(245,250,255,' + (0.3 + d * 0.13) + ')', w);
+    if (d <= 0) return;
+    for (let k = 1; k <= 4; k++) { const f = k / 4.5, bx = px + (ex - px) * f, by = py + (ey - py) * f; for (const s of [-1, 1]) branch(bx, by, a + s * 1.05, len * 0.34 * (1.1 - f * 0.5), w * 0.6, d - 1); }
+  };
+  for (let i = 0; i < 34; i++) {
+    const s = Math.floor(srand() * 4), px = s < 2 ? srand() * W : (s === 2 ? 0 : W), py = s < 2 ? (s ? H : 0) : srand() * H;
+    branch(px, py, Math.atan2(H / 2 - py, W / 2 - px) + (srand() - 0.5) * 0.9, 60 + srand() * 90, 1.8, 2);
+  }
+  return _frostCv = cv0;
+}
+// Huurre kasvaa reunoilta keskelle päin
+function drawFrost(c) {
+  const f = G.heat ? G.heat.frost : 0; if (f <= 0) return;
+  const k = 1 + (1 - f) * 0.7;
+  c.save(); c.globalAlpha = 0.2 + 0.48 * f; if (f < 0.1) c.globalAlpha *= f * 10;
+  c.drawImage(frostCv(), W / 2 - W * k / 2, H / 2 - H * k / 2, W * k, H * k); c.restore();
 }
 // Sirun huoneen kulkuaukot. from = luukku, josta alkaen aukko on käytössä.
 const OPENINGS = [
@@ -1545,10 +1895,13 @@ const W_CLOSED = 1, W_LIGHT = 0.3, W_CAM = 0.15, HOLD = 2, LIGHT_WAIT = 3; // va
 
 function startNight(n, bossCheckpoint) {
   const cfg = Object.assign({}, NIGHTS[n], powerFor(n));
+  if (!mild() && H_PHONE[n]) cfg.phone = H_PHONE[n];
   nightNo = n;
   const flags = o => Object.fromEntries(OPENINGS.map(k => [k.id, o]));
   G = {
-    n, cfg, t: 0, power: 100, tonttu: makeTonttu(), tonttuMsg: 0,
+    n, cfg, t: 0, power: 100, tonttu: makeTonttu(), msg: null, walkers: [], breathT: 0,
+    pack: n >= 2 ? { got: false } : null,
+    heat: n >= 2 && Math.random() < HEAT_CHANCE ? { at: rnd(15, 65), on: false, fixed: false, frost: 0, beepT: 0 } : null,
     closed: flags(false), lit: flags(false), broken: flags(false),
     cam: false, camId: 'keittio', camSwitch: 0, glitch: 0, powerOut: false, outT: 0, paused: false, ambT: 10, shake: 0,
     script: null, lock: false,
@@ -1556,6 +1909,7 @@ function startNight(n, bossCheckpoint) {
     chars: ROSTER(n).map(id => ({ id, def: CHAR_DEFS[id], state: 'idle', idx: -1, rt: 0, atk: 0, hold: 0, seen: false, arr: 0, lurk: false, lurkT: rnd(2, 8) })),
     sched: [], room: diff(n, 'huoneaika'), react: diff(n, 'reaktio')
   };
+  if (!bossCheckpoint) G.walkers = makeWalkers(n, G.tonttu.cam);
   if (cfg.tutorial) { const p = G.chars[0]; p.state = 'tut'; p.idx = 0; p.rt = G.room * 0.6; }
   else buildSchedule(12);
   const fresh = OPENINGS.find(o => o.from === n && o.id !== 'door');
@@ -1607,7 +1961,7 @@ function drawBuild(c) {
 }
 function drawBuildText(c) {
   const b = G.build; if (!b) return;
-  const [t1, t2] = BUILD_TXT[b.id], a = clamp(b.t / 0.6, 0, 1);
+  const t1 = BUILD_TXT[b.id][0], t2 = b.id === 'chimney' && !mild() ? 'Jokin raapi tiensä kattosi läpi...' : BUILD_TXT[b.id][1], a = clamp(b.t / 0.6, 0, 1);
   const y0 = b.id === 'chimney' ? 120 : 30; // piippu on katossa, joten teksti sen alle
   c.globalAlpha = a;
   rect(c, 150, y0, 340, 50, 'rgba(10,10,30,0.82)'); c.strokeStyle = '#e8c040'; c.lineWidth = 2; c.strokeRect(151, y0 + 1, 338, 48);
@@ -1647,7 +2001,7 @@ function powerOutNow() {
 function jumpscare(ch) {
   if (G) { G.cam = false; }
   stopNightAudio();
-  scene = 'jumpscare'; JS = { t: 0, ch };
+  scene = 'jumpscare'; JS = { t: 0, ch, quiet: !!ch.quiet };
   SFX.screech();
 }
 function winNight() {
@@ -1664,12 +2018,13 @@ function updateNight(dt) {
   if (tutUpdate(dt)) return;
   if (G.script && G.script.type === 'boss') { updateBoss(dt); return; }
   G.t += dt;
-  G.tonttuMsg = Math.max(0, G.tonttuMsg - dt);
+  if (G.msg && (G.msg.t -= dt) <= 0) G.msg = null;
+  updateWalkers(dt); updateHeat(dt); updateLanding(dt);
   if (!G.tonttu.shown && G.t >= G.tonttu.hour * G.cfg.hourLen) { G.tonttu.shown = true; G.tonttu.callT = TONTTU_CALL; SFX.hohoho(); }
   // Tonttu ääntelee yhtäjaksoisesti ensimmäiset 15 s; viimeiset 5 s se on hiljaa (pitää muistaa, missä se oli)
   if (tonttuVisible() && G.t - G.tonttu.hour * G.cfg.hourLen < TONTTU_SOUND) { G.tonttu.callT -= dt; if (G.tonttu.callT <= 0) { G.tonttu.callT = TONTTU_CALL; SFX.hohoho(); } }
   const hour = Math.floor(G.t / G.cfg.hourLen);
-  if (hour >= 6) { winNight(); return; }
+  if (hour >= 6 && !(G.script && G.script.type === 'rush')) { winNight(); return; } // ryöppäysyö päättyy omaan loppukohtaukseensa
   if (G.cfg.script === 'rush' && !G.script && G.t >= 6 * G.cfg.hourLen - 13) startRush();
   if (G.cfg.script === 'boss' && !G.script && G.t >= 5 * G.cfg.hourLen) { startBoss(); return; }
   if (G.script && G.script.type === 'rush') { updateRush(dt); return; }
@@ -1689,15 +2044,18 @@ function updateNight(dt) {
     const ch = G.chars.find(c => c.id === e.id), dep = e.t - travelTime(ch.def, G.room);
     if (G.t < dep) continue;
     if (ch.state !== 'idle') { e.t += 1; continue; }
-    e.go = true; ch.state = 'travel'; ch.idx = 0; ch.rt = G.t - dep; ch.lurk = false;
+    e.go = true; ch.state = 'travel'; ch.idx = 0; ch.rt = G.t - dep; ch.lurk = false; ch.quiet = !!e.quiet;
   }
+  if (G.chars.some(ch => ch.quiet && ch.state === 'door')) { G.breathT -= dt; if (G.breathT <= 0) { G.breathT = 2.1; SFX.breath(1); } }
   for (const ch of G.chars) { updateChar(ch, dt); if (scene !== 'night') return; }
   G.ambT -= dt;
   if (G.ambT <= 0) { G.ambT = rnd(14, 30); SFX.ambient(); }
 }
+const QUIET_MIN = () => mild() ? 8 : 6; // sekunteja aikaa löytää ja sulkea, kun mörkö vain hengittää
 function arriveChar(ch) {
   ch.state = 'door'; ch.idx = ch.def.path.length - 1;
-  ch.atk = G.react; ch.seen = false; ch.hold = 0; ch.arr = 0;
+  ch.atk = ch.quiet ? Math.max(G.react, QUIET_MIN()) : G.react; ch.seen = false; ch.hold = 0; ch.arr = 0;
+  if (ch.quiet) { G.breathT = 0; return; } // hiljainen mörkö: ei omaa ääntä, ei silmiä, vain hengitys
   playCharSfx(ch, 1);
   if (G.tut && !G.closed.door) G.tut.interrupt = DOOR_HELP;
   if (!mild()) setTimeout(() => { if (scene === 'night') SFX.giggle(0.5); }, 600);
@@ -1723,38 +2081,49 @@ function updateChar(ch, dt) {
   const side = ch.def.side, closed = G.closed[side], lit = G.lit[side];
   ch.atk -= dt; ch.arr += dt;
   if (lit && !G.tut) ch.atk = Math.max(ch.atk, LIGHT_WAIT - ch.arr); // valo pidättää mörköä aukolla
-  if (lit && !closed && !ch.seen) { ch.seen = true; SFX.sting(); }
+  if (lit && !closed && !ch.seen) { ch.seen = true; SFX.sting(); if (ch.quiet) ch.atk = Math.max(ch.atk, 2.5); } // löydetty: ehtii vielä sulkea
   if (closed) ch.hold += dt;
-  if (ch.hold >= HOLD) { SFX.leave(); ch.state = 'idle'; ch.idx = -1; ch.seen = false; ch.hold = 0; ch.lurk = false; ch.lurkT = rnd(4, 9); return; }
+  if (ch.hold >= HOLD) { SFX.leave(); ch.quiet = false; ch.state = 'idle'; ch.idx = -1; ch.seen = false; ch.hold = 0; ch.lurk = false; ch.lurkT = rnd(4, 9); return; }
   if (ch.atk <= 0 && !closed) {
     if (G.tut) { ch.atk = 3; G.tut.interrupt = DOOR_HELP; } // harjoituksessa ei voi hävitä
     else jumpscare(ch);
   }
 }const atOpening = side => G && G.chars.filter(ch => ch.def.side === side && ch.idx === ch.def.path.length - 1);
 const atDoor = side => { const a = atOpening(side); return a && a[0]; };
+const showAt = side => { const a = atOpening(side); return a && a.find(ch => !ch.quiet); }; // näkyy pimeässäkin (silmät tai ääriviivat)
 
 /* ---- Ohjattu ryöppäys (luukut 6 ja 21): kaikki möröt kaikille aukoille, virta loppuu, aamu pelastaa ---- */
 function startRush() {
   G.script = { type: 'rush', t: 0, flags: G.n === 6 };
-  G.lock = true; G.cam = false; lightsOff();
+  G.cam = false; lightsOff(); // napit toimivat yhä, jotta peli tuntuu olevan käynnissä; hävitä ei enää voi
   const act = activeOpenings(G.n).map(o => o.id);
-  for (const ch of G.chars) if (act.includes(ch.def.side)) { ch.state = 'door'; ch.idx = ch.def.path.length - 1; ch.atk = 999; ch.hold = -999; ch.seen = true; }
+  for (const ch of G.chars) if (act.includes(ch.def.side)) { ch.quiet = false; ch.state = 'door'; ch.idx = ch.def.path.length - 1; ch.atk = 999; ch.hold = -999; ch.seen = true; }
   for (const id of act) { G.lit[id] = true; G.closed[id] = false; }
   SFX.sting(); updateLoops();
   G.script.p0 = G.power; if (G.powerOut) G.script.dark = 0;
 }
+const RUSH_WALK = 7; // sekuntia pimeässä: mörkö kävelee huoneen poikki, ja juuri ennen sen osumista kello lyö 6
+const RUSH_STEPS = [1.2, 2.3, 3.3, 4.2, 4.9, 5.5, 6, 6.4, 6.7];
 function updateRush(dt) {
   const s = G.script; s.t += dt;
+  if (s.six !== undefined) { // kello löi 6: mörkö häviää aamuun
+    s.six += dt;
+    if (s.six > 2.6) { winNight(); WIN.t = 4.6; WIN.chimed = true; }
+    return;
+  }
   if (!G.powerOut) {
     G.power = Math.max(0, s.p0 * (1 - s.t / 6));
     for (const o of activeOpenings(G.n)) G.lit[o.id] = Math.random() > 0.04; // valot värisevät
     if (Math.random() < dt * 2) SFX.crunch(0.6);
-    if (G.power <= 0) { G.powerOut = true; lightsOff(); SFX.powerOut(); updateLoops(); s.dark = s.t; }
+    if (G.power <= 0) { G.powerOut = true; G.cam = false; for (const o of OPENINGS) G.closed[o.id] = false; lightsOff(); SFX.powerOut(); updateLoops(); s.dark = s.t; }
   } else {
     const k = s.t - s.dark;
     if (!s.g1 && k > 1.5) { s.g1 = true; SFX.giggle(0.7); }
     if (!s.g2 && k > 3.5) { s.g2 = true; SFX.snow(1); SFX.jingle(1); }
     if (!s.g3 && k > 5) { s.g3 = true; SFX.crunch(1); SFX.giggle(1); }
+    s.step = s.step || 0;
+    if (s.step < RUSH_STEPS.length && k > RUSH_STEPS[s.step]) { SFX.stomp(0.25 + 0.08 * s.step); G.shake = 0.1 + s.step * 0.05; s.step++; }
+    if (k >= RUSH_WALK) { s.six = 0; G.shake = 0; SFX.chime(); }
   }
 }
 
@@ -1999,7 +2368,7 @@ function glow(c, x, y, r, a) {
   c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
 }
 function drawDoorway(c) {
-  const ch = atDoor('door'), clip = () => poly(c, DOOR);
+  const ch = atDoor('door'), sh = showAt('door'), clip = () => poly(c, DOOR);
   if (G.broken.door) drawBroken(c, clip, 470, 80, 80, 145);
   else if (G.closed.door) {
     poly(c, DOOR, '#8a8986');
@@ -2022,9 +2391,9 @@ function drawDoorway(c) {
       const g = c.createRadialGradient(511, 160, 10, 511, 160, 90);
       g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.78)');
       c.fillStyle = g; c.fillRect(470, 80, 80, 145);
-    } else if (ch && !mild() && !G.powerOut) {
+    } else if (sh && !mild() && !G.powerOut) {
       circ(c, 504, 126, 1.5, 'rgba(255,40,40,0.8)'); circ(c, 518, 127, 1.5, 'rgba(255,40,40,0.8)');
-    } else if (ch && mild() && !G.powerOut) darkFigure(c, 'door', 511, 220, 0.82);
+    } else if (sh && mild() && !G.powerOut) darkFigure(c, 'door', 511, 220, 0.82);
     c.restore();
   }
   drawBossAt(c, 'door', clip);
@@ -2046,7 +2415,7 @@ function drawElfDoor(c) {
       for (let i = 0; i < 8; i++) circ(c, 440 + srand() * 28, 208 + srand() * 12, 3 + srand() * 3, '#8a7438');
       drawCharsAt(c, 'elf', () => [454, 220, 0.21]);
       glow(c, 454, 204, 30, 0.15);
-    } else if (atDoor('elf') && !mild() && !G.powerOut) { circ(c, 451, 199, 1, 'rgba(255,40,40,0.9)'); circ(c, 457, 199, 1, 'rgba(255,40,40,0.9)'); }
+    } else if (showAt('elf') && !mild() && !G.powerOut) { circ(c, 451, 199, 1, 'rgba(255,40,40,0.9)'); circ(c, 457, 199, 1, 'rgba(255,40,40,0.9)'); }
     else if (mild() && !G.powerOut) darkFigure(c, 'elf', 454, 220, 0.21);
     c.restore();
   }
@@ -2073,7 +2442,7 @@ function drawChimney(c) {
         if (flagsOn()) drawFlag(c, 334, 64, 0.8);
       }
       glow(c, 318, 48, 40, 0.15);
-    } else if (atDoor('chimney') && !mild() && !G.powerOut) { circ(c, 313, 50, 1.3, 'rgba(255,40,40,0.9)'); circ(c, 322, 50, 1.3, 'rgba(255,40,40,0.9)'); }
+    } else if (showAt('chimney') && !mild() && !G.powerOut) { circ(c, 313, 50, 1.3, 'rgba(255,40,40,0.9)'); circ(c, 322, 50, 1.3, 'rgba(255,40,40,0.9)'); }
     else if (mild() && !G.powerOut) darkFigure(c, 'chimney', 318, -14, 0.56, true);
     c.restore();
     poly(c, [284, 66, 346, 60, 352, 72, 278, 80], 'rgba(10,8,8,0.45)'); // nokijälki
@@ -2094,7 +2463,7 @@ function drawWallHatch(c) {
       for (let i = 0; i < 14; i++) circ(c, 72 + srand() * 66, 180 + srand() * 34, 4 + srand() * 5, srand() > 0.5 ? '#9a7c38' : '#7a602a');
       drawCharsAt(c, 'hatch', () => [105, 214, 0.36]);
       glow(c, 105, 182, 50, 0.15);
-    } else if (atDoor('hatch') && !mild() && !G.powerOut) { circ(c, 101, 172, 1.5, 'rgba(255,40,40,0.9)'); circ(c, 110, 172, 1.5, 'rgba(255,40,40,0.9)'); }
+    } else if (showAt('hatch') && !mild() && !G.powerOut) { circ(c, 101, 172, 1.5, 'rgba(255,40,40,0.9)'); circ(c, 110, 172, 1.5, 'rgba(255,40,40,0.9)'); }
     else if (mild() && !G.powerOut) darkFigure(c, 'hatch', 105, 214, 0.36);
     c.restore();
   }
@@ -2103,35 +2472,80 @@ function drawWallHatch(c) {
 }
 const OPEN_DRAW = { door: drawDoorway, elf: drawElfDoor, chimney: drawChimney, hatch: drawWallHatch };
 const OPEN_CENTER = { door: [511, 160, 180], elf: [454, 204, 70], chimney: [318, 50, 110], hatch: [105, 182, 110] };
-// Ryöppäyksen pimeä vaihe: silhuetit lähestyvät ja silmät hehkuvat
+// Sähkölukko jokaisen aukon vieressä: vihreä valo = auki, punainen valo ja salvat = lukko pitää aukkoa kiinni sähköllä
+const LOCKS = { door: [550, 142, 10, 22], elf: [474, 200, 6, 11], chimney: [357, 42, 7, 11], hatch: [145, 176, 7, 13] };
+const BOLTS = { door: [[534, 112, 14, 4], [534, 196, 14, 4]], elf: [[463, 198, 9, 2.5]], chimney: [[343, 46, 11, 3]], hatch: [[131, 162, 11, 3], [131, 196, 11, 3]] };
+function drawLock(c, id) {
+  const [x, y, w, h] = LOCKS[id], on = !G.powerOut && !G.broken[id], shut = G.closed[id] && on;
+  if (id === 'door') { // sähköjohto lukolta kattoon; suljettuna virta kulkee johdossa
+    line(c, x + w / 2, y, x + w / 2, 78, '#15161a', 2);
+    if (shut) for (let i = 0; i < 3; i++) { const k = (T * 1.6 + i / 3) % 1; circ(c, x + w / 2, 78 + (y - 78) * k, 1.6, 'rgba(120,210,255,' + (0.9 - k * 0.4) + ')'); }
+  }
+  rect(c, x, y, w, h, '#23252c'); c.strokeStyle = '#5a5e6a'; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  const col = !on ? '#333' : shut ? '#ff3a30' : '#3ae060', r = id === 'door' ? 2.2 : 1.6;
+  if (on) circ(c, x + w / 2, y + h * 0.3, r * 2.4, shut ? 'rgba(255,60,40,0.3)' : 'rgba(60,230,100,0.22)');
+  circ(c, x + w / 2, y + h * 0.3, r, col);
+  if (id === 'door') poly(c, [x + 6, y + 11, x + 3, y + 16, x + 5, y + 16, x + 4, y + 20, x + 8, y + 14.5, x + 5.5, y + 14.5], shut ? '#ffe060' : '#6a6a50'); // salama
+  if (shut) for (const [a, b, bw, bh] of BOLTS[id]) { rect(c, a, b, bw, bh, '#c4c9d4'); rect(c, a, b + bh - 1, bw, 1, '#777c88'); }
+}
+// Ryöppäyksen pimeä vaihe: mörkö kävelee ovelta huoneen poikki aivan pelaajan eteen. Kello lyö 6 juuri ennen kuin se osuu.
+const _dim = {};
+function dimSpr(id) { // lähes musta versio hahmosta (tehdään kerran)
+  const k = id + (mild() ? 'M' : 'S'); if (_dim[k]) return _dim[k];
+  const o = mk(320, 320), x = o.getContext('2d'); x.drawImage(spr(id), 0, 0, 320, 320); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(4,3,10,0.72)'; x.fillRect(0, 0, 320, 320);
+  return _dim[k] = o;
+}
 function drawRushDark(c) {
   const s = G.script; if (!s || s.type !== 'rush' || s.dark === undefined) return;
-  const k = s.t - s.dark, e = clamp(k / 6.5, 0, 1);
-  const dc = atOpening('door')[0];
-  if (dc) {
-    const sc = 0.82 + e * 1.5, x = 511 + (320 - 511) * e * 0.6, y = 220 + e * 150;
-    c.save(); c.filter = 'brightness(0.12)'; c.globalAlpha = 0.9;
-    c.drawImage(spr(dc.id), x - 80 * sc, y - 150 * sc, 160 * sc, 160 * sc); c.restore();
-    if (s.flags) { c.globalAlpha = 0.55; drawFlag(c, x + 26 * sc, y - 60 * sc, sc * 1.6); c.globalAlpha = 1; }
-    const eye = mild() ? '255,230,120' : '255,40,40', a = 0.6 + Math.sin(T * 9) * 0.3;
-    dc.def.eyes.forEach(([ex, ey]) => circ(c, x + ex * sc, y + ey * sc, 1.6 * sc, 'rgba(' + eye + ',' + a + ')'));
-  }
-  for (const id of ['elf', 'chimney', 'hatch']) {
+  const k = s.t - s.dark, gone = s.six === undefined ? 0 : clamp(s.six / 0.9, 0, 1), e = s.six === undefined ? clamp(k / RUSH_WALK, 0, 1) : 1, e2 = Math.pow(e, 1.8);
+  if (s.six === undefined) for (const id of ['elf', 'chimney', 'hatch']) { // muiden aukkojen silmät jäävät lähestyvän mörön taakse
     if (!activeOpenings(G.n).some(o => o.id === id) || !atOpening(id).length) continue;
     const [cx, cy] = OPEN_CENTER[id], a = 0.5 + Math.sin(T * 7 + cx) * 0.4;
     circ(c, cx - 4, cy, 1.8, 'rgba(255,60,40,' + a + ')'); circ(c, cx + 4, cy, 1.8, 'rgba(255,60,40,' + a + ')');
   }
+  const dc = atOpening('door')[0];
+  if (dc && gone < 1) {
+    const sc = 0.82 + e2 * 3.0, x = 511 + (320 - 511) * e + (s.six === undefined ? Math.sin(k * 5) * 5 * e : 0), y = 220 + e2 * 372;
+    c.globalAlpha = 1 - gone; c.drawImage(dimSpr(dc.id), x - 80 * sc, y - 150 * sc, 160 * sc, 160 * sc);
+    if (s.flags) { c.globalAlpha = 0.4 * (1 - gone); drawFlag(c, x + 26 * sc, y - 60 * sc, sc * 1.6); }
+    const eye = mild() ? '255,230,120' : '255,40,40', a = (0.7 + Math.sin(T * 9) * 0.3) * (1 - gone); c.globalAlpha = 1;
+    dc.def.eyes.forEach(([ex, ey]) => circ(c, x + ex * sc, y + ey * sc, 1.5 * sc, 'rgba(' + eye + ',' + a + ')'));
+  }
+  if (s.six !== undefined) { // aamu valkenee
+    const d = clamp(s.six / 2.4, 0, 1), g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(66,58,86,' + d + ')'); g.addColorStop(1, 'rgba(220,120,90,' + d + ')'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    if (s.six < 0.5) rect(c, 0, 0, W, H, 'rgba(255,255,255,' + (0.6 * (1 - s.six / 0.5)) + ')');
+    txt(c, '06:00', W / 2, 120, 54, '#fff', 'center', '#000');
+    if (s.six > 0.8) txt(c, 'AAMU ON TULLUT!', W / 2, 180, 18, '#ffe9a0', 'center', '#000');
+  }
 }
 
-function clockStr() { const h = Math.floor(G.t / G.cfg.hourLen); return '0' + h + ':00'; }
+function clockStr() {
+  const s = G.script;
+  if (s && s.type === 'rush') { // viimeiset minuutit näkyvät: 05:48 ... 05:59, ja sitten 06:00
+    if (s.six !== undefined) return '06:00';
+    const tot = (s.dark === undefined ? 6 : s.dark) + RUSH_WALK;
+    return '05:' + (48 + Math.min(11, Math.floor(s.t / tot * 12)));
+  }
+  return clockHour();
+}
+function clockHour() { const h = Math.floor(G.t / G.cfg.hourLen); return '0' + h + ':00'; }
 // Vilkkuva tonttumerkki kellon alla, kun bonustonttu on löydettävissä jostain kamerasta.
-function drawTonttuHint(c) {
+function drawTonttuHint(c, cams) {
   if (!tonttuVisible()) return;
-  c.globalAlpha = 0.55 + Math.sin(T * 5) * 0.45; drawTonttu(c, 612, 78, 0.55); c.globalAlpha = 1;
-  txt(c, 'TONTTU!', 596, 70, 8, '#ffe48a', 'right', '#000');
+  const x = cams ? 26 : 612, y = cams ? 116 : 78; // kameroissa vasemmalla, koska kartta on oikealla
+  c.globalAlpha = 0.55 + Math.sin(T * 5) * 0.45; drawTonttu(c, x, y, 0.55); c.globalAlpha = 1;
+  txt(c, 'TONTTU!', cams ? 44 : 596, y - 8, 8, '#ffe48a', cams ? 'left' : 'right', '#000');
+}
+// Muistutukset vasemmassa yläkulmassa: ketkä kävelevät vielä unissaan ja onko lämmitys rikki
+function drawReminders(c, y) {
+  if (G.powerOut || G.script) return;
+  const w = G.walkers.filter(k => !k.got && G.t >= k.start);
+  if (w.length) { txt(c, 'UNISSA KÄVELEE: ' + w.map(k => k.who.name).join(', '), 14, y, 8, '#cfe0ff', 'left', '#000'); y += 15; }
+  if (heatBroken()) txt(c, 'KORJAA LÄMMITYS!', 14, y, 10, Math.floor(T * 3) % 2 ? '#ff6a5a' : '#ffe48a', 'left', '#000');
 }
 function drawNightHud(c) {
-  drawTonttuHint(c);
+  drawTonttuHint(c); drawReminders(c, 40);
   txt(c, clockStr(), 630, 18, 22, '#fff', 'right', '#000');
   txt(c, 'LUUKKU ' + G.n, 630, 38, 10, '#e8c040', 'right', '#000');
   const p = Math.ceil(G.power);
@@ -2152,14 +2566,16 @@ function drawOffice(c) {
   }
   drawRoomDeco(c, decoLevel());
   const act = activeOpenings(G.n);
-  for (const o of act) { if (G.build && G.build.id === o.id) drawBuild(c); else OPEN_DRAW[o.id](c); }
+  for (const o of act) { if (G.build && G.build.id === o.id) drawBuild(c); else { OPEN_DRAW[o.id](c); drawLock(c, o.id); } }
   for (const o of act) if (G.lit[o.id]) { const [x, y, r] = OPEN_CENTER[o.id]; glow(c, x, y, r, 0.18); }
   c.drawImage(vigOffice, 0, 0);
+  drawFrost(c);
+  const six = G.script && G.script.six !== undefined;
   if (G.powerOut) {
     rect(c, 0, 0, W, H, 'rgba(0,0,0,0.86)');
     if (G.script && G.script.type === 'rush') drawRushDark(c);
     else if (!mild() && G.outT < 4) { const a = 0.5 + Math.sin(T * 20) * 0.4; circ(c, 504, 126, 2, 'rgba(255,40,40,' + a + ')'); circ(c, 518, 127, 2, 'rgba(255,40,40,' + a + ')'); }
-    txt(c, 'VIRTA LOPPUI', W / 2, 40, 14, '#a33', 'center');
+    if (!six) txt(c, 'VIRTA LOPPUI', W / 2, 40, 14, '#a33', 'center');
   }
   c.restore();
   drawBossRoom(c); drawBuildText(c);
@@ -2171,7 +2587,7 @@ function drawOffice(c) {
     button(c, bx, by, bw, bh, tr(G.closed[o.id] ? 'AUKI' : o.label) + kc, () => toggleClose(o.id), { active: G.closed[o.id], disabled: dis || G.broken[o.id], size: 8 });
     button(c, lx, ly, bw, bh, tr('VALO') + kl, () => toggleLight(o.id), { active: G.lit[o.id], activeCol: 'rgba(170,140,30,0.9)', disabled: dis || G.broken[o.id], size: 8 });
   }
-  if (!boss) button(c, 150, 338, 200, 18, '▲ KAMERAT  [VÄLILYÖNTI]', toggleCam, { disabled: dis, size: 9 });
+  if (!boss) button(c, ...RECT.camBar, HAS_KEYS ? '▲ KAMERAT  [VÄLILYÖNTI]' : '▲ KAMERAT', toggleCam, { disabled: dis, size: 10 });
   // puhelinviesti
   if (G.t < 14 && G.cfg.phone && !G.build) {
     const a = Math.min(1, G.t / 0.5, (14 - G.t) / 0.8);
@@ -2181,32 +2597,42 @@ function drawOffice(c) {
     c.globalAlpha = 1;
   } else if (G.t < 32 && G.n === 2) {
     txt(c, 'VINKKI: ' + CHAR_DEFS.pipari.hint, W / 2, 300, 9, '#e8d9b0', 'center', '#000');
-  }
-}const MAP_SC = 6.2, FLOORS = [[MAP1, 420, 202, '1. KRS'], [MAP2, 535, 202, '2. KRS']];
+  } else if (G.t >= 14 && G.t < 32 && G.n === 3) txt(c, 'VINKKI: Raskasta hengitystä? Sytytä valo ja katso, onko joku ovella.', W / 2, 300, 9, '#e8d9b0', 'center', '#000');
+}
+// Kartta: kerrokset päällekkäin oikeassa reunassa. Napit ovat niin isoja, että niihin osuu sormella puhelimessakin.
+const MAP_SC = 9.3, MAP_BOX = [472, 32, 164, 302], CAM_W = 34, CAM_H = 28;
+const FLOORS = [[MAP2, 480, 48, '2. KRS'], [MAP1, 477, 155, '1. KRS'], [MAP3, 480, 272, 'KATTO']];
+function camCenter(r, ox, oy) { const [rx, ry, rw, rh] = r.r, [a, b] = r.c || [rx + rw / 2, ry + rh / 2]; return [ox + a * MAP_SC, oy + b * MAP_SC]; }
 function camBtnRect(id) {
   for (const [rooms, ox, oy] of FLOORS) for (const r of rooms) if (r.cam === id) {
-    const [rx, ry, rw, rh] = r.r;
-    return [ox + (rx + rw / 2) * MAP_SC - 9, oy + (ry + rh / 2) * MAP_SC - 6, 18, 12];
+    const [a, b] = camCenter(r, ox, oy);
+    return [a - CAM_W / 2, b - CAM_H / 2, CAM_W, CAM_H];
   }
   return [0, 0, 0, 0];
 }
+// Kartalla osuma-alue on nappia suurempi: kosketus valitsee lähimmän kameran, jos se on tarpeeksi lähellä.
+function nearestCam(x, y) {
+  let best = null, bd = 30;
+  for (const k of CAMS) { const [a, b, w, h] = camBtnRect(k.id), d = Math.hypot(x - a - w / 2, y - b - h / 2); if (d < bd) { bd = d; best = k.id; } }
+  return best;
+}
 function drawMap(c) {
-  rect(c, 412, 182, 224, 152, 'rgba(0,0,0,0.6)'); c.strokeStyle = '#556'; c.strokeRect(412.5, 182.5, 223, 151);
+  const [mx, my, mw, mh] = MAP_BOX;
+  rect(c, mx, my, mw, mh, 'rgba(0,0,0,0.6)'); c.strokeStyle = '#556'; c.lineWidth = 1; c.strokeRect(mx + 0.5, my + 0.5, mw - 1, mh - 1);
+  hits.push({ x: mx, y: my, w: mw, h: mh, fn: () => { const id = nearestCam(mouse.x, mouse.y); if (id) selectCam(id); } });
   const sc = MAP_SC;
   for (const [rooms, ox, oy, label] of FLOORS) {
-    txt(c, label, ox, oy - 10, 8, '#aab', 'left');
+    txt(c, label, ox, oy - 8, 8, '#aab', 'left');
     for (const r of rooms) {
       const [rx, ry, rw, rh] = r.r;
       c.fillStyle = r.you ? 'rgba(200,60,60,0.35)' : 'rgba(120,130,160,0.15)';
       c.fillRect(ox + rx * sc, oy + ry * sc, rw * sc, rh * sc);
       c.strokeStyle = '#8890a8'; c.lineWidth = 1; c.strokeRect(ox + rx * sc + 0.5, oy + ry * sc + 0.5, rw * sc - 1, rh * sc - 1);
-      if (r.you) txt(c, 'SINÄ', ox + (rx + rw / 2) * sc, oy + (ry + rh / 2) * sc, 7, '#f88', 'center');
+      if (r.you) txt(c, 'SINÄ', ox + (rx + rw / 2) * sc, oy + (ry + rh / 2) * sc, 9, '#f88', 'center');
     }
     for (const r of rooms) {
       if (!r.cam) continue;
-      const idx = CAMS.findIndex(k => k.id === r.cam);
-      const [bx, by] = camBtnRect(r.cam);
-      button(c, bx, by, 18, 12, String((idx + 1) % 10), () => selectCam(r.cam), { active: G.camId === r.cam, activeCol: 'rgba(40,140,60,0.95)', size: 8 });
+      button(c, ...camBtnRect(r.cam), camNo(r.cam), () => selectCam(r.cam), { active: G.camId === r.cam, activeCol: 'rgba(40,140,60,0.95)', size: 14 });
     }
   }
 }
@@ -2227,12 +2653,12 @@ function drawTonttu(c, x, y, s) {
     const r = (i === 1 ? a : 1 - a) * 3 * s; line(c, x + dx * s - r, y + dy * s, x + dx * s + r, y + dy * s, '#fff6c0', 1.5); line(c, x + dx * s, y + dy * s - r, x + dx * s, y + dy * s + r, '#fff6c0', 1.5);
   });
 }
-function drawTonttuMsg(c) {
-  if (!G || G.tonttuMsg <= 0) return;
-  c.globalAlpha = Math.min(1, G.tonttuMsg);
+function drawNightMsg(c) {
+  if (!G || !G.msg) return;
+  c.globalAlpha = clamp(G.msg.t, 0, 1);
   rect(c, 200, 74, 240, 40, 'rgba(20,60,30,0.92)'); c.strokeStyle = '#e8c040'; c.strokeRect(200.5, 74.5, 239, 39);
-  txt(c, 'TONTTU KERÄTTY!', W / 2, 89, 14, '#fff', 'center');
-  txt(c, 'Tontut: ' + save.tontut.length + ' / 24', W / 2, 105, 9, '#e8d9b0', 'center');
+  txt(c, G.msg.a, W / 2, 89, 14, '#fff', 'center');
+  txt(c, G.msg.b, W / 2, 105, 9, '#e8d9b0', 'center');
   c.globalAlpha = 1;
 }
 // Varjoversiot hahmoista (piilossa huoneen reunalla)
@@ -2251,14 +2677,14 @@ for (const k of Object.keys(SPR)) {
 }
 // K12: hahmon ääriviivat pimeässä aukossa
 function darkFigure(c, side, x, y, k, flip) {
-  const ch = atDoor(side); if (!ch) return;
+  const ch = showAt(side); if (!ch) return;
   c.save(); c.globalAlpha = 0.5; c.translate(x, y); if (flip) c.rotate(Math.PI);
   c.drawImage(SPR[ch.id + 'MildOl'], -80 * k, -150 * k, 160 * k, 160 * k); c.restore();
 }
 // Missä ja miten hahmo näkyy kameroissa juuri nyt. Palauttaa null, jos ei näy missään.
 function charView(ch) {
   const d = ch.def, P = d.path;
-  const edge = p => p.ex !== undefined ? p.ex : (p.x < 320 ? 588 : 52);
+  const edge = p => p.from !== undefined ? p.from : p.ex !== undefined ? p.ex : (p.x < 320 ? 440 : 52); // oikea reuna on kartan alla, joten varjo odottaa kartan vieressä
   const exitX = p => p.ex !== undefined ? p.x : (p.x < 320 ? -60 : 700);
   if (ch.state === 'idle') {
     if (!ch.lurk) return null;
@@ -2278,7 +2704,8 @@ function charView(ch) {
   else if (f < 0.45) { const k = (f - 0.3) / 0.15; v.x = edge(p) + (p.x - edge(p)) * k; v.shadow = 1 - k; v.walk = true; }
   if (f >= 0.85 && !sameNext) {
     const k = (f - 0.85) / 0.15;
-    if (p.ex !== undefined) { v.s = p.s * (1 + k * 0.4); v.y = p.y + k * 30 * p.s; v.alpha = 1 - k; }
+    if (p.to) { v.x += (p.to[0] - p.x) * k; v.y += (p.to[1] - p.y) * k; v.s += (p.to[2] - p.s) * k; v.alpha = 1 - Math.max(0, (k - 0.7) / 0.3); } // kiipeää takkaan tai piippuun
+    else if (p.ex !== undefined) { v.s = p.s * (1 + k * 0.4); v.y = p.y + k * 30 * p.s; v.alpha = 1 - k; }
     else { v.x = p.x + (exitX(p) - p.x) * k; v.alpha = 1 - Math.max(0, (k - 0.5) * 2); }
     v.walk = true;
   }
@@ -2298,12 +2725,20 @@ function drawCharCam(c, ch, v) {
   if (CAM_LIVE[id]) CAM_LIVE[id](c);
   liveDecos(c, id, decoLevel());
   for (const ch of G.chars) { const v = charView(ch); if (v && v.cam === id) drawCharCam(c, ch, v); }
-  drawFamilyCam(c, id); drawTonttuHint(c);
+  drawAtOpenings(c, id); if (id === 'katto') drawLanding(c);
+  drawFamilyCam(c, id);
+  if (id === PACK.cam && G.pack && !G.pack.got) { drawPack(c); hits.push({ x: PACK.x - 26, y: PACK.y - 36, w: 54, h: 50, fn: collectPack }); }
+  for (const w of G.walkers) if (w.cam === id && !w.home && G.t >= w.start) {
+    drawWalker(c, w);
+    if (!w.got) hits.push({ x: w.x - 32, y: 332 - w.who.h - 12, w: 64, h: w.who.h + 20, fn: () => collectWalker(w) });
+  }
+  if (id === 'lampokeskus' && heatBroken()) hits.push({ x: 262, y: 84, w: 196, h: 160, fn: fixHeat });
   const k = G.tonttu;
   if (k.cam === id && tonttuVisible()) {
     drawTonttu(c, k.x, k.y, 1);
     hits.push({ x: k.x - 22, y: k.y - 50, w: 44, h: 56, fn: collectTonttu });
   }
+  drawFrost(c);
   c.fillStyle = 'rgba(10,40,30,0.22)'; c.fillRect(0, 0, W, H);
   c.drawImage(scanCv, 0, 0);
   const st = (ST().lite ? 0.06 : 0.13) + G.glitch * 0.7 + (G.camSwitch > 0 ? 0.8 : 0);
@@ -2311,13 +2746,14 @@ function drawCharCam(c, ch, v) {
   if (Math.floor(T * 2) % 2) circ(c, 18, 18, 5, '#e22');
   txt(c, 'REC', 28, 18, 11, '#fff', 'left', '#000');
   const ci = CAMS.findIndex(k => k.id === id);
-  txt(c, 'CAM ' + ((ci + 1) % 10) + ' · ' + CAMS[ci].name, 14, 40, 12, '#fff', 'left', '#000');
+  txt(c, 'CAM ' + camNo(id) + ' · ' + CAMS[ci].name, 14, 40, 12, '#fff', 'left', '#000');
   c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 2;
   [[8, 8, 1, 1], [632, 8, -1, 1], [8, 352, 1, -1], [632, 352, -1, -1]].forEach(([x, y, a, b]) => { c.beginPath(); c.moveTo(x + 16 * a, y); c.lineTo(x, y); c.lineTo(x, y + 16 * b); c.stroke(); });
+  drawTonttuHint(c, true); drawReminders(c, 60);
   drawMap(c);
   txt(c, clockStr(), 630, 18, 22, '#fff', 'right', '#000');
   txt(c, 'VIRTA ' + Math.ceil(G.power) + '%', 10, 326, 12, '#fff', 'left', '#000');
-  button(c, 150, 338, 200, 18, '▼ SULJE KAMERAT', toggleCam, { size: 9 });
+  button(c, ...RECT.camBar, '▼ SULJE KAMERAT', toggleCam, { size: 10 });
 }
 function drawPause(c) {
   rect(c, 0, 0, W, H, 'rgba(0,0,0,0.75)');
@@ -2342,12 +2778,28 @@ function drawTitle(c, y, big) {
   c.fillStyle = '#8a0000';
   for (let i = 0; i < 6; i++) { const dx = W / 2 - big * 3.6 + i * big * 1.45, len = 4 + ((i * 7) % 9) + Math.sin(T + i) * 2; c.fillRect(dx, y + big * 0.4, 2, len); }
 }
+// Ensimmäinen käynnistys: pelitavan valinta kielen jälkeen (askMode pysyy tallessa, kunnes valinta on tehty)
+function drawModePick(c) {
+  drawTitle(c, 50, 26);
+  txt(c, 'VALITSE PELITAPA', W / 2, 88, 14, '#e8c040', 'center');
+  const pick = age => { ST().age = age; delete ST().askMode; persist(); scene = 'menu'; musicStart(); };
+  [[44, 12, 'TARINA', '#8fc0ff', 'pipariMild', ['Helppo, tarina edellä, ei juuri pelota.', '', 'Enemmän aikaa ja virtaa,', 'lempeämmät hahmot', 'ja kevyemmät säikäytykset.'], null],
+    [328, 16, 'KAUHU', '#ff6a5a', 'pipariScary', ['Vaikea ja pelottava.', '', 'Vähemmän aikaa ja virtaa,', 'punaisina hehkuvat silmät', 'ja rajut säikäytykset.'], ['Tekijä on tarkoittanut pelin', 'pelattavaksi näin.']]
+  ].forEach(([x, age, name, col, img, lines, rec]) => {
+    button(c, x, 104, 268, 204, '', () => pick(age));
+    c.drawImage(SPR[img], x + 8, 106, 66, 66); txt(c, name, x + 144, 140, 24, col, 'center', '#000');
+    lines.forEach((l, i) => txt(c, l, x + 134, 184 + i * 15, 10, i ? '#d8d4e4' : '#fff', 'center'));
+    if (rec) rec.forEach((l, i) => txt(c, l, x + 134, 273 + i * 15, 10, '#ffe48a', 'center'));
+  });
+  txt(c, 'Voit vaihtaa pelitapaa milloin tahansa asetuksista.', W / 2, 330, 10, '#aab', 'center');
+}
 function drawSplash(c) {
   bgNight(c);
+  if (save.settings.lang && save.settings.askMode) { drawModePick(c); return; }
   drawTitle(c, 130, 34);
   if (!save.settings.lang) { // ensimmäinen käynnistys: valitse kieli
     txt(c, 'VALITSE KIELI / CHOOSE LANGUAGE', W / 2, 196, 12, '#e8c040', 'center');
-    const go = l => { setLang(l); initAudio(); scene = 'menu'; musicStart(); };
+    const go = l => { if (!save.opened) save.settings.askMode = true; setLang(l); initAudio(); if (!save.settings.askMode) { scene = 'menu'; musicStart(); } };
     button(c, 190, 212, 120, 30, 'SUOMI', () => go('fi'), { size: 13 }); button(c, 330, 212, 120, 30, 'ENGLISH', () => go('en'), { size: 13 });
     txt(c, 'Pelaa äänet päällä, mieluiten kuulokkeilla.', W / 2, 270, 10, '#aab', 'center');
     txt(c, 'Varoitus: sisältää äkillisiä säikäytyksiä ja kovia ääniä.', W / 2, 288, 10, '#c88', 'center');
@@ -2422,26 +2874,113 @@ function drawMenu(c) {
       rect(c, x + dw - 23, y + dh - 25, 21, 23, 'rgba(0,0,0,0.45)');
       c.drawImage(menuThumbs().ghost, x + dw - 23, y + dh - 25, 21, 23);
     }
+    const wn = walkersFor(num).length, wf = walkFound(num);
+    if (wn && (wf || s !== 'locked')) { // unissakävelijät: värillinen, kun kaikki on löydetty
+      rect(c, x + 2, y + dh - 25, 21, 23, 'rgba(0,0,0,0.6)');
+      drawPerson(c, x + 10, y + dh - 4, 19, 0, wf >= wn ? '#9db8ff' : '#5c5c68', { sleep: 1 });
+      if (wn > 1 && s === 'done') txt(c, wf + '/' + wn, x + 25, y + dh - 7, 7, wf >= wn ? '#9db8ff' : '#99a', 'left', '#000');
+    }
     hits.push({ x, y, w: dw, h: dh, fn: () => clickDoor(num) });
   });
   button(c, 10, 334, 100, 20, 'ASETUKSET', () => { scene = 'settings'; resetQ = null; });
-  if (save.opened >= 24 || TEST_ALL_OPEN) button(c, 116, 334, 90, 20, 'JOULUJUHLA', startEnding, { active: true, activeCol: 'rgba(30,110,50,0.9)' });
-  txt(c, 'Ikäraja ' + ST().age + '  ·  Luukkuja auki ' + save.opened + '/24  ·  Tontut ' + save.tontut.length + '/24', 630, 344, 10, '#aab', 'right');
+  button(c, 116, 334, 90, 20, 'OHJEET', () => { HELP = { tab: 0, m: 0 }; scene = 'help'; });
+  if (save.opened >= 24 || TEST_ALL_OPEN) button(c, 212, 334, 90, 20, 'JOULUJUHLA', startEnding, { active: true, activeCol: 'rgba(30,110,50,0.9)' });
+  txt(c, 'Pelitapa: ' + modeName() + '  ·  Luukut ' + save.opened + '/24  ·  Tontut ' + save.tontut.length + '/24  ·  Unissakävelijät ' + save.unissa.length + '/' + WALK_TOTAL, 630, 338, 8, '#aab', 'right');
+  txt(c, 'v' + VERSIO, 630, 351, 8, '#778', 'right');
   if (toast) {
     const a = Math.min(1, toast.t);
     c.globalAlpha = a; rect(c, 130, 160, 380, 34, 'rgba(0,0,0,0.9)'); c.strokeStyle = '#e8c040'; c.strokeRect(130.5, 160.5, 379, 33);
     txt(c, toast.s, W / 2, 177, 11, '#fff', 'center'); c.globalAlpha = 1;
   }
 }
+const modeName = () => mild() ? 'TARINA' : 'KAUHU';
+/* ---------------- OHJESIVU ---------------- */
+let HELP = { tab: 0, m: 0 };
+function wrap(c, s, x, y, w, size, col, lh) { // rivittää pitkän tekstin, palauttaa seuraavan rivin y:n
+  c.font = 'bold ' + size + 'px "Segoe UI",Verdana,Arial,sans-serif'; let l = '';
+  for (const k of tr(s).split(' ')) { const n = l ? l + ' ' + k : k; if (l && c.measureText(n).width > w) { txt(c, l, x, y, size, col); y += lh; l = k; c.font = 'bold ' + size + 'px "Segoe UI",Verdana,Arial,sans-serif'; } else l = n; }
+  txt(c, l, x, y, size, col); return y + lh;
+}
+const HELP_BASIC = () => ['Selviä aamuun klo 06:00!', 'Etsi möröt kameroista ja kuuntele, mitä kautta ne tulevat.', 'Näkyykö aukolla silmät tai varjo? Sulje se heti.',
+  'Pidä aukko kiinni 2 s, niin mörkö lähtee. Valo pidättää mörköä aukolla 3 s.', '',
+  'Raskasta hengitystä? Joku on aukolla, mutta sitä ei näe pimeässä.', 'Etsi se valolla tai kameroista 8, 9 ja 11, ja sulje se aukko.', 'Hengittävä mörkö odottaa ainakin 5 sekuntia ennen kuin se hyökkää.', '',
+  'Aukot pysyvät kiinni sähkölukolla. Siksi suljettu aukko kuluttaa virtaa.', 'Suljettu aukko kuluttaa eniten virtaa, valo vähemmän, kamerat vähiten.', '',
+  HAS_KEYS ? 'Näppäimet: 1-4 sulkee, Q W E R valo (vasemmalta oikealle), VÄLILYÖNTI kamerat, ESC tauko' : 'KAMERAT-nappi avaa kamerat, kamera valitaan kartasta'];
+const HELP_MON = Object.keys(CHAR_DEFS).concat('paha');
+const monKnown = id => TEST_ALL_OPEN || save.opened >= (id === 'paha' ? 23 : CHAR_DEFS[id].intro); // loppupahiksen huhut näkyvät ennen viimeistä yötä, nimi vasta voiton jälkeen
+const monName = id => id === 'paha' ? (TEST_ALL_OPEN || save.opened >= 24 ? BOSS.def.name : '???') : CHAR_DEFS[id].name;
+const HMAP = [[MAP1, 196, 100, '1. KRS'], [MAP2, 372, 100, '2. KRS'], [MAP3, 196, 222, 'KATTO']], HSC = 9.4;
+// Reitin pisteet kartalla: huoneiden keskikohdat, viimeisenä Sirun huone
+function routePoints(id) {
+  const d = CHAR_DEFS[id], pts = [];
+  for (const loc of d.path.slice(0, -1)) {
+    const sub = { ontelo1: 11, ontelo2: 6.8, ontelo3: 2.4 }[loc], cam = locCam(d, loc);
+    HMAP.forEach(([rooms, ox, oy], fl) => rooms.forEach(r => { if (r.cam === cam) { const [rx, ry, rw, rh] = r.r; pts.push([ox + (sub !== undefined ? sub : rx + rw / 2) * HSC, oy + (ry + rh / 2) * HSC, fl]); } }));
+  }
+  pts.push([HMAP[1][1] + 2 * HSC, HMAP[1][2] + 3.6 * HSC, 1]); return pts;
+}
+function drawHelp(c) {
+  bgNight(c);
+  rect(c, 24, 14, 592, 308, 'rgba(10,8,20,0.95)'); c.strokeStyle = '#8a7aa8'; c.lineWidth = 1; c.strokeRect(24.5, 14.5, 591, 307);
+  ['PERUSTEET', 'BONUKSET', 'HIRVIÖT'].forEach((l, i) => button(c, 125 + i * 132, 22, 126, 24, l, () => { HELP.tab = i; }, { active: HELP.tab === i, activeCol: 'rgba(140,30,40,0.95)', size: 11 }));
+  if (HELP.tab === 0) HELP_BASIC().forEach((l, i) => txt(c, l, 44, 68 + i * 19, 10.5, i ? '#e2deec' : '#ffe48a'));
+  else if (HELP.tab === 1) {
+    [['Bonustonttu', ['Kun kuulet "ho ho hoo", tonttu on hetken jossain kamerassa. Klikkaa sitä.'], (x, y) => drawTonttu(c, x, y, 0.8)],
+      ['Unissakävelijät', ['Kotiin tullut perhe kävelee unissaan. Etsi heidät kameroista ja klikkaa', 'takaisin nukkumaan. Aikaa on koko yö.'], (x, y) => drawPerson(c, x - 5, y, 42, T * 4, '#8fa6e0', { sleep: 1 })],
+      ['Paristot', ['Autotallin hyllyllä on joka yö paristot. Klikkaa ne kamerasta 7: +10 % virtaa.'], (x, y) => { c.save(); c.translate(x - PACK.x, y - PACK.y - 6); drawPack(c); c.restore(); }],
+      ['Lämmitysvika', ['Joskus lämmitys menee rikki ja piippaa. Etsi laite kameroista ja klikkaa sitä,', 'tai huoneet alkavat jäätyä ja näet huonommin.'], (x, y) => { rect(c, x - 22, y - 34, 44, 34, '#ccc'); rect(c, x - 18, y - 30, 36, 17, '#a01010'); txt(c, 'VIKA', x, y - 21, 9, '#fff', 'center'); }]
+    ].forEach(([t, ls, ic], i) => { const y = 60 + i * 65; ic(66, y + 48); txt(c, t, 108, y + 12, 13, '#ffe48a'); ls.forEach((l, k) => txt(c, l, 108, y + 30 + k * 14, 10, '#e2deec')); });
+  } else {
+    HELP_MON.forEach((id, i) => {
+      const known = monKnown(id), y = 56 + i * 37, d = id === 'paha' ? BOSS.def : CHAR_DEFS[id];
+      button(c, 34, y, 148, 33, '', () => { HELP.m = i; }, { active: HELP.m === i, activeCol: 'rgba(80,60,120,0.95)' });
+      if (known && id === 'paha') { // loppupahiksesta näytetään vain varjo ja silmät
+        c.drawImage(SPR.pahaMildOl, 37, y + 1, 31, 31); const a = 0.55 + Math.sin(T * 2.5) * 0.45;
+        BOSS.def.eyes.forEach(([ex, ey]) => circ(c, 52.5 + ex * 0.194, y + 30 + ey * 0.194, 1.3, 'rgba(255,50,35,' + a + ')'));
+      } else if (known) c.drawImage(dancerImg(id), 37, y + 1, 31, 31); else txt(c, '?', 52, y + 17, 18, '#665', 'center');
+      txt(c, known ? monName(id) : '???', 72, y + 17, 9, known ? '#fff' : '#889');
+    });
+    const id = HELP_MON[HELP.m], known = monKnown(id);
+    for (const [rooms, ox, oy, label] of HMAP) {
+      txt(c, label, ox, oy - 9, 9, '#aab');
+      for (const r of rooms) {
+        const [rx, ry, rw, rh] = r.r;
+        rect(c, ox + rx * HSC, oy + ry * HSC, rw * HSC, rh * HSC, r.you ? 'rgba(200,60,60,0.35)' : 'rgba(120,130,160,0.13)');
+        c.strokeStyle = '#6a7088'; c.lineWidth = 1; c.strokeRect(ox + rx * HSC + 0.5, oy + ry * HSC + 0.5, rw * HSC - 1, rh * HSC - 1);
+        if (r.cam) { const [a, b] = r.c || [rx + rw / 2, ry + rh / 2]; txt(c, camNo(r.cam), ox + a * HSC, oy + b * HSC + 11, 8, '#99a4c4', 'center'); }
+      }
+    }
+    if (!known) { txt(c, '???', 372, 66, 15, '#e8c040'); txt(c, 'Avaa lisää luukkuja, niin saat tietää.', 372, 222, 10, '#bbc'); }
+    else {
+      const d = id === 'paha' ? BOSS.def : CHAR_DEFS[id];
+      txt(c, monName(id), 372, 66, 15, '#e8c040');
+      if (id !== 'paha') {
+        const p = routePoints(id);
+        for (let i = 1; i < p.length; i++) { c.setLineDash(p[i][2] !== p[i - 1][2] ? [4, 4] : []); line(c, p[i - 1][0], p[i - 1][1], p[i][0], p[i][1], '#ff6a50', 2.5); }
+        c.setLineDash([]); p.forEach(([a, b], i) => circ(c, a, b, i === p.length - 1 ? 5 : 3.5, i === 0 ? '#ffe060' : i === p.length - 1 ? '#ff3030' : '#ff9a80'));
+        const k = (T * 0.7) % (p.length - 0.4), i = Math.min(p.length - 2, Math.floor(k)), f = Math.min(1, k - i);
+        c.drawImage(dancerImg(id), p[i][0] + (p[i + 1][0] - p[i][0]) * f - 13, p[i][1] + (p[i + 1][1] - p[i][1]) * f - 20, 26, 26);
+        wrap(c, d.hint, 372, 232, 232, 10, '#e2deec', 15);
+      } else { // ei paljasteta etukäteen, miten se tulee tai miten se voitetaan
+        txt(c, 'Reitti: tuntematon', 372, 212, 10, '#ff7a68');
+        wrap(c, 'Pelottava taikaolento, jonka olemassaoloa ei ole koskaan vahvistettu.', 372, 232, 232, 10, '#e2deec', 14);
+        wrap(c, 'Sanotaan, ettei mikään ovi pidättele sitä.', 372, 265, 232, 10, '#e2deec', 14);
+        wrap(c, 'Ne, jotka luulevat nähneensä sen, eivät suostu puhumaan siitä.', 372, 284, 232, 10, '#a9a3bd', 14);
+      }
+    }
+  }
+  button(c, 260, 328, 120, 24, 'TAKAISIN', () => { scene = 'menu'; });
+}
 function drawSettings(c) {
   bgNight(c);
   rect(c, 120, 40, 400, 290, 'rgba(10,8,20,0.94)'); c.strokeStyle = '#8a7aa8'; c.strokeRect(120.5, 40.5, 399, 289);
   txt(c, 'ASETUKSET', W / 2, 60, 18, '#fff', 'center');
   button(c, 436, 50, 34, 18, 'FI', () => setLang('fi'), { size: 9, active: !isEN() }); button(c, 474, 50, 34, 18, 'EN', () => setLang('en'), { size: 9, active: isEN() });
-  txt(c, 'IKÄRAJA', 140, 94, 11, '#e8c040');
-  button(c, 300, 84, 50, 20, '16', () => { ST().age = 16; persist(); }, { active: ST().age === 16 });
-  button(c, 358, 84, 50, 20, '12', () => { ST().age = 12; persist(); }, { active: ST().age === 12 });
-  txt(c, ST().age === 16 ? 'Vaikeampi ja pelottavampi: vähemmän aikaa ja virtaa.' : 'Helpompi ja lievempi: enemmän aikaa ja virtaa.', 140, 116, 9, '#bbc');
+  txt(c, 'PELITAPA', 140, 94, 11, '#e8c040'); // tallennuksessa yhä age: 16 = KAUHU, 12 = TARINA (vanhat tallennukset toimivat)
+  button(c, 300, 84, 90, 20, 'TARINA', () => { ST().age = 12; persist(); }, { active: ST().age === 12, activeCol: 'rgba(40,90,150,0.95)' });
+  button(c, 398, 84, 90, 20, 'KAUHU', () => { ST().age = 16; persist(); }, { active: ST().age === 16 });
+  txt(c, 'TARINA: helppo, tarina edellä, ei juuri pelota.', 140, 114, 9, mild() ? '#fff' : '#889');
+  txt(c, 'KAUHU: vaikea ja pelottava. Näin peli on tarkoitettu pelattavaksi.', 140, 127, 9, mild() ? '#889' : '#fff');
   txt(c, 'ÄÄNENVOIMAKKUUS', 140, 150, 11, '#e8c040');
   button(c, 300, 140, 26, 20, '-', () => { ST().vol = clamp(Math.round((ST().vol - 0.1) * 10) / 10, 0, 1); setVol(); persist(); });
   txt(c, Math.round(ST().vol * 100) + '%', 357, 151, 11, '#fff', 'center');
@@ -2453,7 +2992,7 @@ function drawSettings(c) {
   button(c, 300, 234, 160, 20, 'NOLLAA PELI', () => {
     resetQ = { a: 3 + Math.floor(Math.random() * 7), b: 3 + Math.floor(Math.random() * 7), input: '' };
   });
-  txt(c, 'Sulkee kaikki luukut ja poistaa kerätyt tontut.', 140, 266, 9, '#bbc');
+  txt(c, 'Sulkee kaikki luukut ja poistaa kerätyt bonukset.', 140, 266, 9, '#bbc');
   button(c, 260, 292, 120, 24, 'TAKAISIN', () => { scene = 'menu'; });
   button(c, 408, 294, 100, 20, 'TIETOSUOJA', () => { location.href = 'privacy.html#' + (isEN() ? 'en' : 'fi'); }, { size: 9 }); // Google Play vaatii linkin pelin sisälle
   if (resetQ) drawResetQ(c);
@@ -2464,7 +3003,7 @@ function resetKey(k) {
   if (k === 'back') resetQ.input = resetQ.input.slice(0, -1);
   else if (k === 'ok') {
     if (+resetQ.input === resetQ.a * resetQ.b && resetQ.input !== '') {
-      save.opened = 0; save.tontut = []; persist(); showToast('Peli nollattu. Kaikki alkaa alusta!');
+      save.opened = 0; save.tontut = []; save.unissa = []; save.paristot = 0; persist(); showToast('Peli nollattu. Kaikki alkaa alusta!');
       resetQ = null; scene = 'menu';
     } else { resetQ = null; showToast('Väärä vastaus, peliä ei nollattu.'); scene = 'menu'; }
   } else if (resetQ.input.length < 3) resetQ.input += k;
@@ -2485,9 +3024,35 @@ function drawResetQ(c) {
   });
   button(c, 260, 290, 120, 24, 'PERUUTA', () => { resetQ = null; });
 }
+// Jouluaatto KAUHU-pelitavalla: rivit tulevat hitaasti, katto tömisee ja pimeästä avautuvat silmät
+const EVE_T = [0, 0.8, 1.2, 2, 3.4, 4.6, 5.2, 8.4, 9, 11, 13, 15, 16.4], EVE_HITS = [5.2, 6.2, 7.2];
+function drawIntroEve(c) {
+  const t = INTRO.t, live = t < 50, lines = introOf(24), hit = INTRO.hit || 0;
+  if (live && hit < 3 && t > EVE_HITS[hit]) { INTRO.hit = hit + 1; INTRO.sh = t; SFX.stomp(0.7 + hit * 0.25); }
+  if (live && !INTRO.name && t > EVE_T[12]) { INTRO.name = true; INTRO.sh = t; SFX.growl(); SFX.sting(); }
+  const sh = live && INTRO.sh ? Math.max(0, 1 - (t - INTRO.sh) / 0.5) * 7 : 0;
+  c.save(); c.translate(rnd(-sh, sh), rnd(-sh, sh));
+  const e = clamp((t - EVE_T[12] - 0.4) / 2.2, 0, 1);
+  if (e > 0) for (const x of [226, 414]) { // silmät tekstin takana
+    const a = e * (0.5 + Math.sin(T * 1.7) * 0.12), g = c.createRadialGradient(x, 160, 2, x, 160, 74);
+    g.addColorStop(0, 'rgba(255,40,20,' + a + ')'); g.addColorStop(0.18, 'rgba(190,10,5,' + a * 0.6 + ')'); g.addColorStop(1, 'rgba(90,0,0,0)');
+    c.fillStyle = g; c.fillRect(x - 80, 80, 160, 160);
+  }
+  lines.forEach((l, i) => {
+    const a = clamp((t - EVE_T[i]) / 0.8, 0, 1); if (a <= 0 || !l) return;
+    const thud = i === 6, name = i === 12;
+    c.globalAlpha = a * (name && Math.random() < 0.06 ? 0.35 : 1);
+    if (thud) { const n = live ? clamp(INTRO.hit || 0, 1, 3) : 3; txt(c, Array(n).fill('TÖM...').join(' '), W / 2, 146, 17, '#e33', 'center', '#300'); return; }
+    txt(c, l, W / 2, name ? 254 : 34 + i * 18 + (i > 6 ? 4 : 0), i === 0 ? 24 : name ? 34 : 12.5, i === 0 || name ? '#f22' : '#e4e0e0', 'center', name ? '#400' : undefined);
+  });
+  c.globalAlpha = 1; c.restore();
+  if (t > EVE_T[12] + 1.6) button(c, 250, 294, 140, 26, 'ALOITA YÖ', () => startNight(24));
+  else hits.push({ x: 0, y: 0, w: W, h: H, fn: () => { INTRO.t = 99; } });
+}
 function drawIntro(c) {
   rect(c, 0, 0, W, H, '#000');
-  const cfg = NIGHTS[nightNo], lines = cfg.intro;
+  if (nightNo === 24 && !mild()) { drawIntroEve(c); return; }
+  const lines = introOf(nightNo);
   lines.forEach((l, i) => {
     const a = clamp((INTRO.t - i * 0.7) / 0.6, 0, 1);
     if (a <= 0) return;
@@ -2500,7 +3065,7 @@ function drawIntro(c) {
   else if (done) { // ohjeet näytetään vain ensimmäisessä luukussa
     rect(c, 110, 206, 420, 104, 'rgba(30,25,45,0.9)'); c.strokeStyle = '#8a7aa8'; c.strokeRect(110.5, 206.5, 419, 103);
     const ctl = ['OHJAUS: klikkaa tai kosketa nappeja', 'Kulkuaukot: ' + activeOpenings(nightNo).map(o => o.name).join(', ') + ' (OVI- ja VALO-napit)', HAS_KEYS ? 'Näppäimet: 1-4 sulkee, Q W E R valo (vasemmalta oikealle), VÄLILYÖNTI kamerat, ESC tauko' : 'KAMERAT-nappi avaa kamerat, kamera valitaan kartasta', 'Pidä aukko kiinni 2 s, niin mörkö lähtee. Valo pidättää mörköä aukolla 3 s.', 'Suljettu aukko kuluttaa eniten virtaa, valo vähemmän, kamerat vähiten.', 'Selviä aamuun klo 06:00!'];
-    ctl.forEach((l, i) => txt(c, l, 124, 218 + i * 16, i ? 10 : 10, i ? (i > 4 ? '#e8c040' : '#ddd') : '#fff'));
+    ctl.forEach((l, i) => txt(c, l, 120, 218 + i * 16, i === 2 && HAS_KEYS ? 9 : 10, i ? (i > 4 ? '#e8c040' : '#ddd') : '#fff'));
     button(c, 250, 324, 140, 26, 'ALOITA YÖ', () => startNight(nightNo));
   } else hits.push({ x: 0, y: 0, w: W, h: H, fn: () => { INTRO.t = 99; } });
 }
@@ -2528,8 +3093,9 @@ function drawGameOver(c) {
   const d = JS.ch.def, boss = JS.ch === BOSS;
   txt(c, d.name + ' SAI SINUT!', W / 2, 110, 24, '#d22', 'center', '#000');
   txt(c, 'Luukku ' + nightNo + ' jäi vielä kiinni...', W / 2, 146, 11, '#bbb', 'center');
-  txt(c, 'VINKKI: ' + (JS.power ? 'Virta loppui. Sulje aukko vain, kun joku on takana, ja säästä kameroita.' : d.hint), W / 2, 180, 9, '#e8d9b0', 'center');
-  button(c, 230, 220, 180, 26, boss ? 'YRITÄ PUKKIA UUDELLEEN' : 'YRITÄ UUDELLEEN', () => startNight(nightNo, boss));
+  txt(c, 'VINKKI: ' + (JS.power ? 'Virta loppui. Sulje aukko vain, kun joku on takana, ja säästä kameroita.' : JS.quiet ? 'Kuulit hengitystä? Etsi valolla, minkä aukon takana joku on, ja sulje se.' : d.hint), W / 2, 180, 9, '#e8d9b0', 'center');
+  if (boss && !mild()) txt(c, 'Se jäi huoneeseesi.', W / 2, 200, 10, '#c55', 'center');
+  button(c, 230, 220, 180, 26, boss ? (mild() ? 'YRITÄ PUKKIA UUDELLEEN' : 'KOHTAA SE UUDELLEEN') : 'YRITÄ UUDELLEEN', () => startNight(nightNo, boss));
   button(c, 230, 256, 180, 26, 'KALENTERIIN', goMenu);
 }
 function drawWin(c) {
@@ -2562,7 +3128,7 @@ function drawCard(c) {
     if (!mild()) { circ(c, 313, 127, 1.5, '#ff3030'); circ(c, 327, 127, 1.5, '#ff3030'); }
     txt(c, '?', 320, 160, 22, '#e8c040', 'center');
   }
-  card.lines.forEach((l, i) => txt(c, l, W / 2, 202 + i * 12, 9, '#3a2a20', 'center'));
+  cardLines(WIN.n).forEach((l, i) => txt(c, l, W / 2, 202 + i * 12, 9, '#3a2a20', 'center'));
   button(c, 250, 334, 140, 22, (ARRIVALS[WIN.n] || DECO_STEPS[WIN.n] || WIN.n === 24) ? 'JATKA' : 'KALENTERIIN', () => afterCard(WIN.n));
 }
 
@@ -2785,12 +3351,12 @@ function drawDecoScene(c) {
   if (t > cardT) {
     const a = clamp((t - cardT) / 0.5, 0, 1); c.globalAlpha = a;
     rect(c, 90, 20, 460, 82, 'rgba(10,10,30,0.82)'); c.strokeStyle = '#e8c040'; c.lineWidth = 2; c.strokeRect(91, 21, 458, 80);
-    if (fin) { txt(c, st.title, W / 2, 46, 22, '#ffe9a0', 'center', '#000'); txt(c, st.text, W / 2, 70, 11, '#fff', 'center'); txt(c, 'Huomenna on jouluaatto. Vielä yksi yö...', W / 2, 88, 10, '#ffd0d0', 'center'); }
+    if (fin) { txt(c, st.title, W / 2, 46, 22, '#ffe9a0', 'center', '#000'); txt(c, st.text, W / 2, 70, 11, '#fff', 'center'); txt(c, mild() ? 'Huomenna on jouluaatto. Vielä yksi yö...' : 'Nyt sen löytää kauempaakin. Vielä yksi yö...', W / 2, 88, 10, '#ffd0d0', 'center'); }
     else {
       const no = Object.keys(DECO_STEPS).map(Number).indexOf(D.k) + 1;
       txt(c, 'JOULU LÄHESTYY', W / 2, 40, 11, '#c0d8ff', 'center');
       txt(c, st.title, W / 2, 60, 18, '#ffe9a0', 'center', '#000');
-      txt(c, st.text, W / 2, 80, 10, '#fff', 'center');
+      txt(c, (!mild() && H_DECO[D.k]) || st.text, W / 2, 80, 10, '#fff', 'center');
       txt(c, 'Koristeita paikoillaan: ' + no + '/' + DECO_TOTAL, W / 2, 95, 8, '#bbb', 'center');
     }
     c.globalAlpha = 1;
@@ -2809,6 +3375,7 @@ function drawPerson(c, x, y, h, ph, col, o) {
   if (o.reach) { const d = o.reach; line(c, x + d * 12 * s, y - 76 * s, x + d * 20 * s, y - 118 * s, col, 6 * s); }
   line(c, x - 3 * s, y - 44 * s, x - 3 * s + sw, y, col, 7 * s); line(c, x + 3 * s, y - 44 * s, x + 3 * s - sw, y, col, 7 * s);
   poly(c, [x - 13 * s, y - 80 * s, x + 13 * s, y - 80 * s, x + 11 * s, y - 42 * s, x - 11 * s, y - 42 * s], col);
+  if (o.sleep) { const d = o.sleep; line(c, x + d * 6 * s, y - 75 * s, x + d * 34 * s, y - 73 * s, col, 6 * s); line(c, x + d * 6 * s, y - 69 * s, x + d * 32 * s, y - 66 * s, col, 6 * s); circ(c, x, y - 90 * s, 10 * s, col); return; } // unissakävelijä: kädet suorina edessä
   if (o.reach !== -1) line(c, x - 12 * s, y - 76 * s, x - 14 * s - sw * 0.6, y - 46 * s, col, 6 * s);
   if (o.reach !== 1) line(c, x + 12 * s, y - 76 * s, x + 14 * s + sw * 0.6, y - 46 * s, col, 6 * s);
   circ(c, x, y - 90 * s, 10 * s, col);
@@ -2847,20 +3414,20 @@ function drawArrival(c) {
   c.fillStyle = hl; c.fillRect(carX + 100, 260, 120, 100);
   if (t > 3.4 && !A.door) { A.door = true; SFX.carDoor(); }
   // perheenjäsenet kävelevät autolta ulko-ovelle
-  const people = info.who === 'taito' ? [[0, 64]] : info.who === 'sade' ? [[0, 54]] : [[0, 100], [26, 94]]; // lapset ovat lapsen kokoisia, aikuiset pitkiä
+  const people = info.who === 'taito' ? [[0, 57]] : info.who === 'sade' ? [[0, 48, true]] : [[0, 100], [26, 94, true]]; // true = poninhäntä (Säde ja äiti), kuten unissakävelijöillä. // Siru on pihalla 66: Taito on Sirun pikkuveli, Säde Taiton pikkusisko, vanhemmat aikuisia
   const doorLit = t > 6.6;
   if (doorLit) { rect(c, 290, 226, 40, 60, '#f6d68a'); const g = c.createRadialGradient(310, 280, 5, 310, 280, 70); g.addColorStop(0, 'rgba(255,220,140,0.5)'); g.addColorStop(1, 'rgba(255,220,140,0)'); c.fillStyle = g; c.fillRect(240, 210, 140, 140); }
-  people.forEach(([off, h], i) => {
+  people.forEach(([off, h, pony], i) => {
     const w = clamp((t - 3.8 - i * 0.3) / 2.8, 0, 1);
     if (t < 3.8 + i * 0.3 || t > 7.6 + i * 0.3) return;
     const px = 400 + off - w * (90 + off), py = 330 - w * 44;
-    drawPerson(c, px, py, h * (1 - w * 0.25), t * 7 + i);
+    drawPerson(c, px, py, h * (1 - w * 0.25), t * 7 + i, null, { ponytail: pony });
   });
   if (t > 7.4) {
     const a = clamp((t - 7.4) / 0.6, 0, 1); c.globalAlpha = a;
     rect(c, 90, 28, 460, 74, 'rgba(10,10,30,0.82)'); c.strokeStyle = '#e8c040'; c.lineWidth = 2; c.strokeRect(91, 29, 458, 72);
     txt(c, info.title, W / 2, 50, 20, '#ffe9a0', 'center', '#000');
-    info.lines.forEach((l, i) => txt(c, l, W / 2, 72 + i * 14, 10, '#fff', 'center'));
+    (mild() ? info.lines : H_ARRIVE[A.n]).forEach((l, i) => txt(c, l, W / 2, 72 + i * 14, 10, '#fff', 'center'));
     c.globalAlpha = 1;
     if (!A.chime) { A.chime = true; SFX.chime(); }
   }
@@ -2915,8 +3482,12 @@ function drawEnding(c) {
   const tj = Math.sin(T * 4) * 2;
   txt(c, 'HYVÄÄ JOULUA!', W / 2, 40 + tj, 30, '#ffe9a0', 'center', '#7a0000');
   if (t > 3) txt(c, 'Kaikki 24 luukkua avattu – joulu on pelastettu!', W / 2, 70, 12, '#fff', 'center', '#000');
-  if (t > 5) txt(c, 'Tontut löydetty: ' + save.tontut.length + '/24', W / 2, 88, 11, '#ffd0d0', 'center', '#000');
-  if (t > 8) txt(c, 'KIITOS PELAAMISESTA!', W / 2, 108, 13, '#c0ffc0', 'center', '#000');
+  // kerätyt bonukset; täysi saalis näkyy kultaisena
+  const nT = save.tontut.length, nU = save.unissa.length, nP = save.paristot;
+  if (t > 4.5) txt(c, 'Tontut löydetty: ' + nT + '/24', W / 2, 88, 11, nT >= 24 ? '#ffd84a' : '#ffd0d0', 'center', '#000');
+  if (t > 5.5) txt(c, 'Unissakävelijät löydetty: ' + nU + '/' + WALK_TOTAL, W / 2, 103, 11, nU >= WALK_TOTAL ? '#ffd84a' : '#ffd0d0', 'center', '#000');
+  if (t > 6.5) txt(c, nP === 0 ? 'Et hakenut paristoja kertaakaan' : nP === 1 ? 'Hait paristoja 1 kerran' : 'Hait paristoja ' + nP + ' kertaa', W / 2, 118, 11, '#ffd0d0', 'center', '#000');
+  if (t > 8) txt(c, 'KIITOS PELAAMISESTA!', W / 2, 137, 13, '#c0ffc0', 'center', '#000');
   if (t > 6) button(c, 520, 334, 112, 20, 'KALENTERIIN', goMenu, { size: 9 });
 }
 function updateEnding(dt) {
@@ -2940,6 +3511,10 @@ cv.addEventListener('pointerdown', e => {
       h.fn(); return;
     }
   }
+  if (e.pointerType !== 'touch') return; // sormella saa osua hieman ohi: valitaan lähin nappi
+  let best = null, bd = 8;
+  for (const h of hits) { const d = Math.hypot(Math.max(h.x - p.x, 0, p.x - h.x - h.w), Math.max(h.y - p.y, 0, p.y - h.y - h.h)); if (d < bd) { bd = d; best = h; } }
+  if (best) { if (scene !== 'night') SFX.click(); best.fn(); }
 });
 addEventListener('keydown', e => {
   initAudio();
@@ -2971,7 +3546,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sce
 /* ---------------- PÄÄSILMUKKA ---------------- */
 let last = performance.now();
 function frame(now) {
-  const dt = FREEZE ? 0 : Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+  const dt = FREEZE ? 0 : clamp((now - last) / 1000, 0, 0.05); last = now; T += dt;
   updateSnow(dt);
   if (toast) { toast.t -= dt; if (toast.t <= 0) toast = null; }
   if (menuAnim) { menuAnim.t += dt; if (menuAnim.t > 1.5 && scene === 'menu') menuAnim = null; if (scene !== 'menu') menuAnim.t = 0; }
@@ -2993,17 +3568,18 @@ function frame(now) {
     if (id === 'huone') { if (!G) { startNight(24); stopNightAudio(); G.t = 30; } drawOffice(ctx); }
     else if (CAM_PAINT[id]) { ctx.drawImage(getCamBg(id), 0, 0, W, H); if (CAM_LIVE[id]) CAM_LIVE[id](ctx); }
     const ci = CAMS.findIndex(k => k.id === id);
-    txt(ctx, id === 'huone' ? 'SIRUN HUONE' : 'CAM ' + ((ci + 1) % 10) + ' · ' + (CAMS[ci] ? CAMS[ci].name : id), 14, 20, 14, '#fff', 'left', '#000');
+    txt(ctx, id === 'huone' ? 'SIRUN HUONE' : 'CAM ' + camNo(id) + ' · ' + (CAMS[ci] ? CAMS[ci].name : id), 14, 20, 14, '#fff', 'left', '#000');
     requestAnimationFrame(frame); return;
   }
   switch (scene) {
     case 'splash': drawSplash(ctx); break;
     case 'menu': drawMenu(ctx); break;
     case 'settings': drawSettings(ctx); break;
+    case 'help': drawHelp(ctx); break;
     case 'intro': drawIntro(ctx); break;
     case 'night':
       if (G.cam && !G.powerOut) drawCams(ctx); else { drawOffice(ctx); drawNightHud(ctx); }
-      drawTonttuMsg(ctx);
+      drawNightMsg(ctx);
       drawTut(ctx);
       if (G.paused) { hits = []; drawPause(ctx); }
       break;
@@ -3076,6 +3652,7 @@ function setupKuva(name, lang) {
   if (name === 'office' || name === 'cam' || name === 'boss') {
     const n = name === 'office' ? 20 : name === 'cam' ? 15 : 24;
     startNight(n, name === 'boss'); stopNightAudio(); G.build = null; G.lock = false;
+    G.walkers = []; G.heat = null; G.pack = null;
     G.cfg.drain = 0; G.cfg.useDrain = 0; G.sched = []; for (const ch of G.chars) { ch.lurk = false; ch.lurkT = 1e9; }
     if (name === 'office') {
       G.t = 3.2 * G.cfg.hourLen; G.power = 64; G.tonttu.shown = true; G.tonttu.got = true;

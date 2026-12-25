@@ -1,6 +1,6 @@
 // Offline-tuki: peli tallennetaan puhelimeen ensimmäisellä avauskerralla, ja se toimii sen jälkeen ilman nettiä.
 // KUN PÄIVITÄT PELIÄ: vaihda VERSION-numero, niin pelaajat saavat uuden version.
-const VERSION = 'skk-v2';
+const VERSION = 'skk-v3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './privacy.html'];
 
 self.addEventListener('install', e => {
