@@ -68,7 +68,7 @@ function srand() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 21474
 
 /* ---------------- TALLENNUS ---------------- */
 const SAVE_KEY = 'sirunKauhukalenteri_v1';
-const VERSIO = '1.00'; // näkyy kalenterin alalaidassa; nosta jokaisessa julkaisussa
+const VERSIO = '1.01'; // näkyy kalenterin alalaidassa; nosta jokaisessa julkaisussa
 const save = { opened: 0, tontut: [], unissa: [], paristot: 0, settings: { age: 16, vol: 0.8, lite: false } }; // unissa: "luukku:kuka", paristot: montako kertaa haettu
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -105,6 +105,7 @@ const EN = {
   'NOLLATAANKO PELI?': 'RESET THE GAME?', 'Kaikki luukut ja tontut häviävät.': 'All days and elves will be lost.',
   'TAUKO': 'PAUSED', 'ALOITA YÖ': 'START NIGHT',
   // ohjesivu
+  'MUUTOKSET': "WHAT'S NEW", 'Versio 1.01': 'Version 1.01', 'Korjattu pimeässä hengittävän mörön ääni.': 'Fixed the sound of the monster breathing in the dark.',
   'OHJEET': 'HOW TO PLAY', 'PERUSTEET': 'BASICS', 'BONUKSET': 'EXTRAS', 'HIRVIÖT': 'MONSTERS',
   'Etsi möröt kameroista ja kuuntele, mitä kautta ne tulevat.': 'Find the monsters on the cameras and listen for which way they come.',
   'Näkyykö aukolla silmät tai varjo? Sulje se heti.': 'Eyes or a shadow at an opening? Close it right away.',
@@ -389,19 +390,39 @@ const SFX = {
   },
   // Sähkölukko: metallinen naksahdus ja lyhyt sähköinen surahdus
   lukko() { if (!AC) return; const t = AC.currentTime + 0.12; noiseBurst(t, 0.04, 'bandpass', 3200, 4, 0.4); tone(t + 0.03, 120, 0.22, 'square', 0.05); tone(t + 0.03, 240, 0.16, 'sawtooth', 0.025); },
-  // Raskas hengitys: sisään- ja uloshengitys kohinasta, uloshengityksessä matala korahdus
+  // Raskas hengitys (Iso peto): hidas ja syvä, uloshengitys murisee rintakehässä. Joka hengitys on hiukan erilainen.
   breath(v) {
-    if (!AC) return; const t = AC.currentTime;
-    const h = (t0, a, d, f0, f1, q, p) => {
-      const s = noiseSrc(), f = AC.createBiquadFilter(), g = AC.createGain();
-      f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t0); f.frequency.linearRampToValueAtTime(f1, t0 + a + d);
-      env(g, t0, a, p, d); s.connect(f); f.connect(g); g.connect(master); s.start(t0, Math.random()); s.stop(t0 + a + d + 0.1);
+    if (!AC) return; const t = AC.currentTime + 0.03, R = (a, b) => a + Math.random() * (b - a), V = 1.4 * v;
+    const kayra = (d, f) => { // voimakkuuskäyrä, päät vaimennettu naksahdusten estämiseksi
+      const n = Math.round(d * 400), a = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const x = i / (n - 1); a[i] = Math.max(0, f(x, x * d)) * Math.min(1, x * 25, (1 - x) * 25); }
+      return a;
     };
-    h(t, 0.45, 0.25, 700, 1300, 1.6, 0.55 * v); h(t + 0.85, 0.2, 0.85, 900, 380, 1.4, 0.85 * v);
-    const o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain();
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(62, t + 0.85); o.frequency.linearRampToValueAtTime(44, t + 1.8);
-    f.type = 'lowpass'; f.frequency.value = 420; env(g, t + 0.85, 0.2, (mild() ? 0.08 : 0.16) * v, 0.8);
-    o.connect(f); f.connect(g); g.connect(master); o.start(t + 0.85); o.stop(t + 2);
+    const varina = syvyys => { // epätasainen murina, noin 24 jaksoa sekunnissa
+      let raja = 0, alku = 0, voima = 1;
+      return s => {
+        while (s >= raja) { alku = raja; raja += R(0.65, 1.45) / 24; voima = R(0.55, 1); }
+        return 1 - syvyys + syvyys * voima * Math.exp(-(s - alku) / (raja - alku) * 3.2) * 1.5;
+      };
+    };
+    const osa = (src, t0, d, formantit, kay) => { // ääni kurkun muotoisten suodattimien läpi: [alkuHz, loppuHz, Q, voima]
+      const g = AC.createGain(); g.gain.value = 0; g.gain.setValueCurveAtTime(kay, t0, d); g.connect(master);
+      for (const [a, b, q, p] of formantit) {
+        const f = AC.createBiquadFilter(), k = AC.createGain();
+        f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(a, t0); f.frequency.linearRampToValueAtTime(b, t0 + d);
+        k.gain.value = p; src.connect(f); f.connect(k); k.connect(g);
+      }
+    };
+    const ilma = (t0, d, formantit, f) => { const s = noiseSrc(); osa(s, t0, d, formantit, kayra(d, f)); s.start(t0, Math.random() * 1.5); s.stop(t0 + d + 0.05); };
+    const ulos = x => Math.min(1, x * 7) * Math.pow(1 - x, 1.35);
+    const d1 = R(0.85, 1), t2 = t + d1 + 0.12, d2 = R(1.35, 1.55), w = varina(0.7), w2 = varina(0.85), murina = mild() ? 0.3 : 0.6;
+    ilma(t, d1, [[260, 420, 3, 1], [800, 1150, 4, 0.45], [2100, 2500, 5, 0.12]], x => 0.8 * V * Math.pow(x, 1.2) * Math.min(1, (1 - x) * 7));
+    ilma(t2, d2, [[480, 260, 2.5, 1], [1050, 700, 4, 0.5], [2300, 1900, 5, 0.1]], (x, s) => 1.1 * V * ulos(x) * w(s));
+    const o = AC.createOscillator(), n = Math.round(d2 * 40), c = new Float32Array(n);
+    for (let i = 0; i < n; i++) c[i] = (74 - 26 * i / (n - 1)) * R(0.91, 1.09);
+    o.type = 'sawtooth'; o.frequency.setValueCurveAtTime(c, t2, d2);
+    osa(o, t2, d2, [[210, 150, 2, 1], [520, 380, 4, 0.7], [1000, 760, 5, 0.25]], kayra(d2, (x, s) => murina * V * ulos(x) * w2(s)));
+    o.start(t2); o.stop(t2 + d2 + 0.05);
   },
   beep(v) { if (!AC) return; const t = AC.currentTime; for (let i = 0; i < 3; i++) tone(t + i * 0.2, 1900, 0.09, 'square', 0.05 * v); },
   korjaus() { if (!AC) return; const t = AC.currentTime; for (let i = 0; i < 3; i++) noiseBurst(t + i * 0.12, 0.05, 'bandpass', 2400, 4, 0.4); tone(t + 0.45, 660, 0.12, 'sine', 0.1); tone(t + 0.6, 990, 0.25, 'sine', 0.1); },
@@ -2046,7 +2067,7 @@ function updateNight(dt) {
     if (ch.state !== 'idle') { e.t += 1; continue; }
     e.go = true; ch.state = 'travel'; ch.idx = 0; ch.rt = G.t - dep; ch.lurk = false; ch.quiet = !!e.quiet;
   }
-  if (G.chars.some(ch => ch.quiet && ch.state === 'door')) { G.breathT -= dt; if (G.breathT <= 0) { G.breathT = 2.1; SFX.breath(1); } }
+  if (G.chars.some(ch => ch.quiet && ch.state === 'door')) { G.breathT -= dt; if (G.breathT <= 0) { G.breathT = 2.9; SFX.breath(1); } }
   for (const ch of G.chars) { updateChar(ch, dt); if (scene !== 'night') return; }
   G.ambT -= dt;
   if (G.ambT <= 0) { G.ambT = rnd(14, 30); SFX.ambient(); }
@@ -2886,7 +2907,7 @@ function drawMenu(c) {
   button(c, 116, 334, 90, 20, 'OHJEET', () => { HELP = { tab: 0, m: 0 }; scene = 'help'; });
   if (save.opened >= 24 || TEST_ALL_OPEN) button(c, 212, 334, 90, 20, 'JOULUJUHLA', startEnding, { active: true, activeCol: 'rgba(30,110,50,0.9)' });
   txt(c, 'Pelitapa: ' + modeName() + '  ·  Luukut ' + save.opened + '/24  ·  Tontut ' + save.tontut.length + '/24  ·  Unissakävelijät ' + save.unissa.length + '/' + WALK_TOTAL, 630, 338, 8, '#aab', 'right');
-  txt(c, 'v' + VERSIO, 630, 351, 8, '#778', 'right');
+  button(c, 568, 344, 62, 14, 'v' + VERSIO, () => { scene = 'log'; }, { size: 8 }); // avaa muutoslistan
   if (toast) {
     const a = Math.min(1, toast.t);
     c.globalAlpha = a; rect(c, 130, 160, 380, 34, 'rgba(0,0,0,0.9)'); c.strokeStyle = '#e8c040'; c.strokeRect(130.5, 160.5, 379, 33);
@@ -2970,6 +2991,18 @@ function drawHelp(c) {
     }
   }
   button(c, 260, 328, 120, 24, 'TAKAISIN', () => { scene = 'menu'; });
+}
+// Muutoslista: uusin versio ensin, lyhyt rivi muutosta kohti (englanti EN-sanastoon)
+const MUUTOKSET = [
+  ['1.01', ['Korjattu pimeässä hengittävän mörön ääni.']],
+];
+function drawLog(c) {
+  bgNight(c);
+  rect(c, 120, 40, 400, 270, 'rgba(10,8,20,0.95)'); c.strokeStyle = '#8a7aa8'; c.lineWidth = 1; c.strokeRect(120.5, 40.5, 399, 269);
+  txt(c, 'MUUTOKSET', W / 2, 62, 18, '#fff', 'center');
+  let y = 98;
+  for (const [v, rivit] of MUUTOKSET) { txt(c, 'Versio ' + v, 144, y, 13, '#ffe48a'); y += 21; for (const r of rivit) y = wrap(c, r, 144, y, 352, 11, '#e2deec', 16); y += 12; }
+  button(c, 260, 320, 120, 24, 'TAKAISIN', () => { scene = 'menu'; });
 }
 function drawSettings(c) {
   bgNight(c);
@@ -3576,6 +3609,7 @@ function frame(now) {
     case 'menu': drawMenu(ctx); break;
     case 'settings': drawSettings(ctx); break;
     case 'help': drawHelp(ctx); break;
+    case 'log': drawLog(ctx); break;
     case 'intro': drawIntro(ctx); break;
     case 'night':
       if (G.cam && !G.powerOut) drawCams(ctx); else { drawOffice(ctx); drawNightHud(ctx); }
